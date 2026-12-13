@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>读懂整数系数主定理</title>
+<style>
+  :root { color-scheme: light; --ink:#202b2a; --muted:#526764; --line:#d2dcd6; --accent:#146154; }
+  * {box-sizing:border-box}
+  body {margin:0; background:#fbfcf8; color:var(--ink); font:1rem/1.7 "Source Sans 3","Microsoft YaHei",sans-serif}
+  main {max-width:55rem; padding:2.8rem 1.4rem 4rem; margin:auto}
+  h1,h2 {font-family:"STIX Two Text","Songti SC","SimSun",serif; line-height:1.35}
+  h1 {font-size:clamp(1.8rem,5vw,2.65rem); margin:0 0 .8rem} h2 {margin:2.1rem 0 .7rem; font-size:1.35rem}
+  p {margin:.55rem 0} summary {cursor:pointer; color:var(--accent); font-weight:600; padding:.3rem 0}
+  summary:focus-visible,a:focus-visible {outline:2px solid var(--accent); outline-offset:3px}
+  details {margin:.35rem 0} .math {font-family:"STIX Two Text","Cambria Math","Microsoft YaHei",serif; font-size:1.12em}
+  ol {padding-left:1.75rem} li {padding:.65rem 0 .7rem .25rem; border-bottom:1px solid var(--line)}
+  pre {background:#edf3ef; padding:.65rem .85rem; border-radius:3px; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.55}
+  code {font-family:"IBM Plex Mono","Cascadia Mono",Consolas,"Microsoft YaHei",monospace; font-size:.92em}
+  a {color:var(--accent); text-underline-offset:.16em} .hint {color:var(--muted)}
+</style>
+<main>
+<h1>读懂整数系数主定理</h1>
+<p>在原命题里，第一行 <code>∃ S : MvPolynomial (Fin 4) ℤ,</code> 读作“存在一个四变量整数系数多项式 <span class="math">S</span>”。逗号后面的五项都说的是<strong>同一个 S</strong>。<code>Fin 4 → ℝ</code> 表示由四个实数给出的点，坐标依次为 Re&nbsp;z、Im&nbsp;z、Re&nbsp;w、Im&nbsp;w。</p>
+<p class="hint">先读数学，再展开你想核对的那一行。</p>
+<ol>
+<li><strong>原点在负次水平集内。</strong> <span class="math">S(0) &lt; 0</span>。
+<details><summary>对照 Lean 原文</summary><pre><code>aeval (0 : Fin 4 → ℝ) S &lt; 0 ∧</code></pre><p><code>aeval v S</code> 把点 <span class="math">v</span> 的四个坐标代入 <span class="math">S</span>。这里的 <code>0</code> 是四维零向量，<code>∧</code> 表示“并且”。</p></details></li>
+<li><strong>零水平集非空。</strong> 至少有一点 <span class="math">p ∈ ℝ⁴</span> 满足 <span class="math">S(p) = 0</span>。
+<details><summary>对照 Lean 原文</summary><pre><code>(∃ v : Fin 4 → ℝ, aeval v S = 0) ∧</code></pre><p>这一个 <code>∃ v</code> 只管本对括号。后面再次出现的 <code>∀ v</code> 是重新取任意点。</p></details></li>
+<li><strong>整个闭次水平集落在单位球内。</strong> 对每个 <span class="math">v</span>，若 <span class="math">S(v) ≤ 0</span>，则 <span class="math">‖v‖² ≤ 1</span>。
+<details><summary>对照 Lean 原文</summary><pre><code>(∀ v : Fin 4 → ℝ, aeval v S ≤ 0 → radiusSq4 v ≤ 1) ∧</code></pre><p><code>→</code> 在此表示“如果……那么……”。<code>radiusSq4 v</code> 的定义是四个坐标的平方和。</p></details></li>
+<li><strong>强凸性在全空间成立。</strong> 对每个点 <span class="math">v</span> 和每个方向 <span class="math">h</span>，都有 <span class="math">hᵀ(D²S)(v)h ≥ 2‖h‖²</span>。
+<details><summary>对照 Lean 原文</summary><pre><code>(∀ v h : Fin 4 → ℝ, 2 * radiusSq4 h ≤
+  ∑ i, ∑ j, h i * h j * aeval v (pderiv i (pderiv j S))) ∧</code></pre><p><code>pderiv i (pderiv j S)</code> 是二阶坐标偏导。求值后再乘 <span class="math">hᵢ hⱼ</span> 并求和，就是 Hessian 二次型。请看这一行的量词：<span class="math">v,h</span> 都是任意的。</p></details></li>
+<li><strong>Q 在零水平集上处处非零。</strong> 对每个 <span class="math">v ∈ ℝ⁴</span>，若 <span class="math">S(v) = 0</span>，则 <span class="math">Q(S)(v) ≠ 0</span>。
+<details open><summary>对照 Lean 原文</summary><pre><code>∀ v : Fin 4 → ℝ, aeval v S = 0 →
+  realEval4 v (cartanQ (map (algebraMap ℤ ℂ) S)) ≠ 0</code></pre><p>从最内层读：<code>map (algebraMap ℤ ℂ) S</code> 把每个整数系数视为复数；<code>cartanQ</code> 对它计算行列式；<code>realEval4 v</code> 把同一个实点 <span class="math">v</span> 代入结果。这里比较的是复数与零。</p></details></li>
+</ol>
+<h2>核对 Q 的定义</h2>
+<p>原稿给出的矩阵元是 <span class="math">K<sub>ρ</sub><sup>k</sup> U<sub>j</sub></span>。项目里可以沿下面三步读：</p>
+<pre><code>cartanQ ρ              = (cartanMatrix ρ).det
+cartanMatrix ρ j k     = ((definingField I ρ)^[k.val]) (cartanRows ρ j)
+cartanRows ρ           = ![ρw³, ρz·ρw², ρz²·ρw, ρz³, Jρ]</code></pre>
+<p>上面最后一行用论文记号简写。<code>Fin 5</code> 给出从 0 到 4 的五个指标；<code>^[k.val]</code> 是把导子迭代 <span class="math">k</span> 次。检查矩阵时可以先看第 4 行第 0 列：它应当正好是 <span class="math">J<sub>ρ</sub></span>。完整的 Wirtinger 导数、<span class="math">J<sub>ρ</sub></span> 和五行的定义都在 <a href="CRSpheres/Cartan.lean">Cartan.lean</a>。</p>
+<h2>让 Lean 核对这份读法</h2>
+<p><a href="ReadMain.lean">ReadMain.lean</a> 把五项写成带中文名字的 Lean 命题。证明位置直接引用<a href="CRSpheres/IntegerExample.lean">项目的整数系数主定理</a>。在项目目录的 PowerShell 中运行：</p>
+<pre><code>lake env lean ReadMain.lean</code></pre>
+<p>成功时命令正常结束。Lean 检查中文名字展开后的正式命题；本页的自然语言和论文中的定义，由你逐项对照。</p>
+</main>
+</html>
