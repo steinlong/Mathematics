@@ -1,0 +1,37 @@
+name: Verify CR Umbilics
+
+on:
+  push:
+    paths:
+      - 'lean/CR-Umbilics/**'
+      - '.github/workflows/cr-umbilics.yml'
+  pull_request:
+    paths:
+      - 'lean/CR-Umbilics/**'
+      - '.github/workflows/cr-umbilics.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lean/CR-Umbilics
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: lean/CR-Umbilics
+          auto-config: "false"
+          use-mathlib-cache: "true"
+          build: "true"
+
+      - name: Check the main theorem and its axioms
+        run: lake env lean Verify.lean
+
+      - name: Check the Chinese restatement
+        run: lake env lean ReadMain.lean
