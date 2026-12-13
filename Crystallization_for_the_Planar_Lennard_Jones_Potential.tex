@@ -1,0 +1,2363 @@
+% !TeX program = pdflatex
+% Single-file manuscript. Run pdflatex three times, or use latexmk -pdf.
+% The computational supplement is needed to reproduce the finite tests.
+% It is independent of typesetting. All diagrams and references are inline.
+% Research draft. The reproduction note in Appendix B was updated on 13 December 2026.
+\documentclass[11pt,reqno,a4paper]{amsart}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=31mm,top=29mm,bottom=30mm,headsep=7mm,headheight=13pt]{geometry}
+\usepackage{amssymb,mathtools,mathrsfs}
+\usepackage[expansion=false]{microtype}
+\usepackage{booktabs,array,enumitem,tikz}
+\usetikzlibrary{arrows.meta,calc}
+\usepackage[unicode,bookmarksnumbered]{hyperref}
+\usepackage{bookmark}
+\definecolor{ink}{HTML}{182B42}
+\definecolor{sea}{HTML}{135A69}
+\definecolor{rust}{HTML}{99461F}
+\definecolor{tint}{HTML}{DFEFF1}
+\definecolor{slate}{HTML}{3C4758}
+\definecolor{line}{HTML}{8196A3}
+\hypersetup{colorlinks=true,linkcolor=ink,citecolor=sea,urlcolor=sea,
+  pdftitle={Crystallization for the Planar Lennard-Jones Potential},
+  pdfsubject={Periodic rigidity, local order and macroscopic compactness of free clusters},
+  pdfkeywords={Lennard-Jones potential, triangular lattice, crystallization, Fourier bounds, interval arithmetic}}
+\raggedbottom
+\setlength{\emergencystretch}{1.8em}
+\setlist{leftmargin=1.95em,itemsep=2pt,parsep=0pt,topsep=4pt}
+\setcounter{tocdepth}{1}
+\setcounter{secnumdepth}{2}
+\renewcommand{\arraystretch}{1.12}
+\numberwithin{equation}{section}
+\allowdisplaybreaks[1]
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem*{maintheorem}{Main Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{prop}[theorem]{Proposition}
+\newtheorem{cor}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\mainref}{\hyperref[th:main]{Main Theorem}}
+\newcommand{\lead}[1]{\par\smallskip\noindent\textbf{#1.}\enspace}
+\newcommand{\ct}[1]{\textnormal{\textbf{C#1}}}
+\newcommand{\allct}{\ct{1}--\ct{4}}
+\newcommand{\RR}{\mathbb R}
+\newcommand{\ZZ}{\mathbb Z}
+\newcommand{\ii}{\mathrm i}
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\La}{\Lambda}
+\newcommand{\calN}{\mathcal N}
+\newcommand{\calF}{\mathcal F}
+\newcommand{\calJ}{\mathcal J}
+\newcommand{\calU}{\mathcal U}
+\newcommand{\calT}{\mathcal T}
+\newcommand{\one}{\mathbf 1}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\norm}[1]{\lVert #1\rVert_1}
+\newcommand{\LL}{\mathrm{L}}
+\newcommand{\PP}{\mathrm{R}}
+\newcommand{\Eper}{E_{\mathrm{per}}}
+\newcommand{\eper}{e_{\mathrm{per}}}
+\newcommand{\efree}{E_{\mathrm{free}}}
+\newcommand{\SO}{\mathrm{SO}(2)}
+\newcommand{\gap}{\mathcal E}
+\newcommand{\bad}{\operatorname{bad}}
+\DeclareMathOperator{\covol}{covol}
+\DeclareMathOperator{\sgn}{sgn}
+\DeclareMathOperator{\diam}{diam}
+\DeclareMathOperator{\dist}{dist}
+\DeclareMathOperator{\Per}{Per}
+
+\newcommand{\arx}[1]{\href{https://arxiv.org/abs/#1}{arXiv:#1}}
+\newcommand{\doi}[2]{\href{https://doi.org/#1}{#2}}
+
+\title[Planar Lennard--Jones crystallization]{Crystallization for the Planar Lennard--Jones Potential}
+
+\author[C. Yue]{Chenlong Yue}
+\address{Chenlong Yue: School of Mathematical Sciences\\ Beijing Normal University\\ Beijing 100875\\ P. R. China}
+\email{aystl271828@163.com}
+\date{12 December 2026. Revised research draft}
+\thanks{Draft for discussion. I formulated the questions after reading OpenAI~\cite{Atomic}
+and Colbrook~\cite{Colbrook}. OpenAI's GPT generated the proposed arguments and drafted
+the text in response. Appendix~\ref{s:reproduce} describes the scope of the computational checks.}
+\subjclass[2020]{Primary 82B20, 74G65. Secondary 49Q20, 52C15, 65G30}
+\keywords{Crystallization, Lennard--Jones potential, triangular lattice, surface energy, Fourier
+bounds, interval arithmetic}
+
+\begin{document}
+\begin{abstract}
+We establish computer-assisted crystallization results for the classical planar Lennard--Jones
+potential \(r^{-12}-2r^{-6}\), without imposing a lattice ansatz. The optimally scaled triangular
+lattice is the unique periodic ground state up to rigid motions. For free clusters the excess over
+the bulk energy is of order \(\sqrt N\); more generally, the energy excess controls the number of
+particles whose local configurations fail any fixed test of triangular order. We derive an exact
+energy--density law, including a crystal--vacuum coexistence regime, and prove macroscopic compactness
+at the natural density on bounded sets of finite perimeter. Finally, we show that the limsup of the free
+surface-order excess is strictly below the unrelaxed lattice surface-energy limit, and that, for all sufficiently large \(N\), at least \(c\sqrt N\) particles of a free minimizer lie a fixed
+positive distance from any copy of the optimal lattice. The central tool is an exact nonnegative
+energy-excess decomposition obtained from a sharp Fourier minorant for the signed interaction,
+complemented by a repulsive comparison. The construction combines Gaussian splitting, double
+interpolation and an infinite-dimensional correction controlled by explicit finite inequalities.
+Their verification uses ball arithmetic.
+\end{abstract}
+\maketitle
+\markboth{Planar Lennard--Jones crystallization}{Planar Lennard--Jones crystallization}
+
+% ----------------------------------------------------------------------
+\section{Introduction}\label{s:intro}
+One of the basic problems of mathematical physics is to explain the emergence of crystalline order
+from interactions between particles. In the plane the classical Lennard--Jones potential
+\[
+ V(r)=r^{-12}-2r^{-6},\qquad r>0,
+\]
+has its two-particle minimum at unit distance. The collective equilibrium spacing of a triangular
+crystal, however, is slightly smaller because of the attraction from the distant shells. It is a
+substantially different question whether this crystal is optimal among configurations with no
+lattice constraint, and whether low-energy finite clusters must exhibit its local geometry.
+
+We address both questions. Our starting point is a sharp Fourier bound with a nonnegative
+remainder that controls geometric defects. It yields rigidity for arbitrary periodic configurations
+and a quantitative microscopic crystallization statement for free clusters. A second, repulsive
+comparison gives the exact dependence of the minimum energy on density. The resulting local
+estimates lead to a macroscopic compactness theorem. The surface problem, in contrast to the bulk
+problem, distinguishes ideal lattice patches from genuine free minimizers: relaxing the boundary
+strictly lowers the surface-order energy. We do not assert that all free minimizers have a common
+crystal orientation or that their limiting shape has already been identified.
+
+\subsection{The model and main theorem}\label{s:model}
+Put \(b=\sqrt3/2\), \(e_1=(1,0)\), \(e_2=(1/2,b)\) and
+\(\La=\ZZ e_1+\ZZ e_2\). For \(p>2\) let \(S_p=\sum_{v\in\La\setminus\{0\}}|v|^{-p}\).
+We count each unordered pair once. The energy per particle of \(a\La\) is
+\[
+   e(a)=\tfrac12 S_{12}a^{-12}-S_6a^{-6}.
+\]
+Minimizing this quadratic in \(a^{-6}\) gives
+\begin{equation}\label{eq:opt}
+ q=\frac{S_6}{S_{12}},\qquad a_*=q^{-1/6},\qquad
+ \rho_*=\frac{1}{ba_*^2},\qquad K=\frac{S_6^2}{2S_{12}},\qquad e_*=-K.
+\end{equation}
+Thus \(a_*\simeq0.9901936363\), \(\rho_*\simeq1.1776848995\) and \(e_*\simeq-3.3821234786\).
+We use the exact expressions in the proof.
+
+A periodic configuration is the union \(X=\bigcup_{i=1}^N(y_i+\Gamma_0)\) of distinct cosets of a
+full-rank lattice \(\Gamma_0\subset\RR^2\).
+Its density is \(\rho=N/\covol(\Gamma_0)\). We set
+\begin{equation}\label{eq:per}
+ \Eper(X)=\frac12\sum_{i,j=1}^N\sum_{p\in\Gamma_0}' V(|y_i-y_j+p|),
+ \qquad \eper(X)=\frac{\Eper(X)}N .
+\end{equation}
+The prime omits only \(i=j,\ p=0\). The sums converge absolutely, and the quotient is independent of
+the chosen period cell. In particular, all periodic images enter the energy. Taking only the
+shortest torus distance defines a different interaction.
+
+For any finite \(Y\subset\RR^2\) with \(N\) points set
+\begin{equation}\label{eq:free}
+ I_p(Y)=\sum_{\{x,y\}\subset Y}|x-y|^{-p},\qquad
+ \efree(Y)=I_{12}(Y)-2I_6(Y),\qquad
+ \gap(Y)=\efree(Y)+KN ,
+\end{equation}
+where the sum is over two-element subsets. Let \(B_R\) denote the closed disk of radius \(R\)
+centered at the origin.
+
+Use the vague topology on positive Radon measures on \(\RR^2\), given by testing against continuous
+compactly supported functions. Write
+\begin{equation}\label{eq:root}
+ \nu_{Y,y}^{a}=\sum_{z\in Y}\delta_{(z-y)/a},\quad
+ \nu_R=\sum_{v\in\La}\delta_{Rv},\quad
+ \calT=\{\nu_R:R\in\SO\}.
+\end{equation}
+For a fixed open neighborhood \(\calU\) of the compact family \(\calT\), let
+\[
+  \bad_{\calU}(Y,a)=\#\{y\in Y:\nu_{Y,y}^{a}\notin\calU\}.
+\]
+A neighborhood can prescribe, for instance, the positions of several shells up to a fixed tolerance
+and a rotation about the particle.
+
+\phantomsection\label{th:main}
+\begin{maintheorem}
+For the planar Lennard--Jones potential the following assertions hold.
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.2em]
+\item \textup{(Periodic crystallization.)} Every periodic configuration satisfies
+\(\eper(X)\ge e_*=-K\). Equality holds if and only if \(X=y_0+a_*R\La\) for some \(R\in\SO\).
+In that case \(\Gamma_0\subseteq a_*R\La\) and the index is \(N\).
+\item \textup{(Free ground-state energy.)} Every finite configuration satisfies
+\(\efree(Y)\ge-K\#Y\). The minimum \(E_N=\min_{\#Y=N}\efree(Y)\) exists, and there are constants
+\(c,C>0\), independent of \(N\), such that
+\begin{equation}\label{eq:surface}
+ c\sqrt N\le E_N+KN\le C\sqrt N .
+\end{equation}
+\item \textup{(Quantitative microscopic crystallization.)} For every fixed open neighborhood
+\(\calU\) of \(\calT\), there is a constant \(C_{\calU}\) such that every finite configuration satisfies
+\begin{equation}\label{eq:bad}
+ \bad_{\calU}(Y,a_*)\le C_{\calU}\gap(Y).
+\end{equation}
+No minimum-distance assumption is imposed. In particular, each free minimizer has at most
+\(C'_{\calU}\sqrt N\) exceptional centers.
+\end{enumerate}
+\end{maintheorem}
+The rigidity in (i) concerns the full periodic lift; for example, if \(\Gamma_0=La_*\La\) and
+\(N=L^2\) for a positive integer \(L\), every minimizing lift is triangular and satisfies
+\(L\La\subseteq R\La\). Incompatible cells have a strict inequality, but the theorem does not classify
+their minimizers. Part (iii) concerns the geometry around individual particles, and the testing
+rotation may vary with the center. It is thus a quantitative microscopic statement, not a claim of
+single-crystal order for all free minimizers.
+
+\subsection{Density and finite windows}
+Let \(\Phi(\rho)\) be the infimum of \(\eper\) over all periodic configurations of density \(\rho\),
+allowing both the period lattice and the population of the cell to vary. Write
+\(a(\rho)=(b\rho)^{-1/2}\) and \([u]_+=\max\{u,0\}\).
+
+\begin{theorem}[Energy at fixed density]\label{th:density}
+For every \(\rho>0\),
+\begin{equation}\label{eq:law}
+             \Phi(\rho)=-K+K\left[\left(\frac{\rho}{\rho_*}\right)^3-1\right]_+^2.
+\end{equation}
+For \(\rho\ge\rho_*\) the minimizers are exactly the translates and rotations of \(a(\rho)\La\).
+For \(\rho<\rho_*\) no periodic configuration attains the infimum.
+\end{theorem}
+
+Above the transition \(\Phi\) equals the energy of a triangular lattice,
+\[
+ e_\triangle(\rho)=e(a(\rho))=\tfrac12 S_{12}(b\rho)^6-S_6(b\rho)^3 .
+\]
+Below it a crystallite at density \(\rho_*\) can occupy part of an increasingly large cell.
+The pressure \(\rho^2\Phi'(\rho)=6K\rho\,t(t-1)_+\), with \(t=(\rho/\rho_*)^3\), is continuous. The
+one-sided second derivatives of \(\Phi\) at \(\rho_*\) are \(0\) and \(18K/\rho_*^2\).
+Figure~\ref{fig:law} illustrates the two branches.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=8.5cm,y=3.05cm,>=Stealth,font=\small]
+ \draw[line,dashed] (1,-1)--(1,.33);
+ \draw[line,densely dotted] (0,-1)--(1.255,-1);
+ \draw[slate,->] (0,-1.18)--(0,.39) node[above] {\(\Phi/K\)};
+ \draw[slate,->] (0,0)--(1.40,0) node[right] {\(\rho/\rho_*\)};
+ \draw[rust,densely dashed,thick,domain=0:1,samples=85] plot (\x,{(\x^3-1)^2-1});
+ \draw[sea,very thick] (0,-1)--(1,-1);
+ \draw[sea,very thick,domain=1:1.295,samples=70] plot (\x,{(\x^3-1)^2-1});
+ \fill[sea] (1,-1) circle[radius=1.8pt];
+ \node[left] at (0,-1) {\(-1\)};
+ \node[left] at (0,0) {\(0\)};
+ \node[below] at (1,-1.03) {\(1\)};
+ \node[fill=white,inner sep=1pt,text=rust] at (.63,-.12) {\sffamily\footnotesize Uniform dilation};
+ \node[above,text=sea] at (.33,-.97) {\sffamily\footnotesize Crystal and vacuum};
+ \node[above,text=sea] at (1.105,.17) {\sffamily\footnotesize Compression};
+\end{tikzpicture}\par
+\caption{Energy per particle as a function of density. The solid curve gives the infimum. The dashed
+branch follows the triangular lattice under uniform expansion.}\label{fig:law}
+\end{figure}
+
+\begin{cor}[Large windows]\label{th:windows}
+Let \(Q_N(\rho)\) be a closed square or disk of area \(N/\rho\). For fixed \(\rho>0\),
+\begin{equation}\label{eq:square}
+ \inf_{\substack{Y\subset Q_N(\rho)\\\#Y=N}}\efree(Y)
+       =N\Phi(\rho)+O_\rho(\sqrt N).
+\end{equation}
+If \(X\) is locally finite and \(N_R=\#(X\cap B_R)\) satisfies \(N_R/(\pi R^2)\to\rho>0\), then
+\begin{equation}\label{eq:disk}
+ \liminf_{R\to\infty}\frac{\efree(X\cap B_R)}{N_R}\ge\Phi(\rho).
+\end{equation}
+For every such density there is an example for which the limit exists and equals \(\Phi(\rho)\).
+\end{cor}
+
+\begin{cor}[Microscopic crystallization]\label{cor:micro}
+Suppose \(\#Y_N=N\) and \(\gap(Y_N)=o(N)\). For a uniformly chosen particle \(y\) the probability of
+\(\nu^{a_*}_{Y_N,y}\notin\calU\) tends to zero for each fixed \(\calU\). Every such sequence admits
+\(N_j\to\infty\), \(y_j\in Y_{N_j}\) and a single rotation \(R\) such that, vaguely,
+\begin{equation}\label{eq:micro}
+          \sum_{z\in Y_{N_j}}\delta_{z-y_j}
+          \ \longrightarrow\ \sum_{v\in\La}\delta_{a_*Rv}.
+\end{equation}
+The same conclusions hold for \(Y_N\subset Q_N(\rho)\) with
+\(\efree(Y_N)=N\Phi(\rho)+o(N)\), replacing \(a_*\) by \(a(\max\{\rho,\rho_*\})\). For minimizers in
+these windows the exceptional probability is \(O_{\rho,\calU}(N^{-1/2})\).
+\end{cor}
+The only randomness is the choice of a particle in a deterministic configuration. The rotation used
+in testing local order may depend on that particle.
+
+\subsection{The macroscopic cluster}
+Let \(Y_N\) be any free minimizer. Fix \(p_N\in Y_N\) and define
+\begin{equation}\label{eq:macrodef}
+ m_N=\frac1N\sum_{y\in Y_N}\delta_{(y-p_N)/\sqrt N},\qquad
+ \Omega_N=\frac{1}{\sqrt N}\bigcup_{y\in Y_N}\overline B(y-p_N,a_*).
+\end{equation}
+Here \(\overline B(y,r)\) is the closed disk about \(y\). We write \(\Per\) for the perimeter in the
+sense of sets of finite perimeter.
+
+\begin{theorem}[Macroscopic compactness]\label{th:macro}
+For \(N\ge2\), \(c\sqrt N\le\diam Y_N\le C\sqrt N\).
+The sets \(\Omega_N\) lie in a common bounded disk and have uniformly bounded perimeter. For every
+bounded Lipschitz function \(\varphi\),
+\begin{equation}\label{eq:bl}
+ \left|\int\varphi\dd m_N-\rho_*\int_{\Omega_N}\varphi(x)\dd x\right|
+ \le C\big(N^{-1/4}\|\varphi\|_\infty+N^{-1/2}\operatorname{Lip}(\varphi)\big).
+\end{equation}
+Along a subsequence there is a bounded set \(\Omega\) of finite perimeter with
+\begin{equation}\label{eq:macro}
+ \one_{\Omega_N}\longrightarrow\one_\Omega\quad\text{in }L^1(\RR^2),\qquad
+ m_N\rightharpoonup\rho_*\one_\Omega\,dx,\qquad |\Omega|=\rho_*^{-1}.
+\end{equation}
+\end{theorem}
+The rate in \eqref{eq:bl} compares measures at the same \(N\). It gives no rate for convergence to a
+limiting shape. Corollary~\ref{cor:fill} describes the corresponding limits in prescribed windows.
+
+\subsection{Relaxation at a free boundary}
+How much energy is lost if one insists that every particle occupy an ideal lattice site? Put
+\[
+ E_N^{\rm lat}=\inf\{\efree(Y):Y\subset a_*\La,\ \#Y=N\}.
+\]
+No connectedness, prescribed shape or condition on vacancies is imposed. Put \(L_*=a_*\La\),
+\(A_*=\rho_*^{-1}\) and \(w_p=-V(|p|)>0\) for \(p\in L_*\setminus\{0\}\). Define
+\begin{equation}\label{eq:tau}
+ \tau(\nu)=\frac{1}{4A_*}\sum_{p\in L_*\setminus\{0\}}w_p|p\cdot\nu|,
+ \qquad
+ \mathcal W=\{x:x\cdot\nu\le\tau(\nu)\ \text{for all }|\nu|=1\}.
+\end{equation}
+The Wulff body \(\mathcal W\) here describes the cost of missing bonds in the fixed lattice.
+
+\begin{theorem}[Strict surface relaxation]\label{th:relax}
+The free and lattice-constrained energies satisfy
+\begin{equation}\label{eq:strict}
+ \limsup_{N\to\infty}\frac{E_N+KN}{\sqrt N}
+ \ <\ \lim_{N\to\infty}\frac{E_N^{\rm lat}+KN}{\sqrt N}
+ \ =\ 2\sqrt{A_*|\mathcal W|}.
+\end{equation}
+There are constants \(\eta,c>0\) such that, for every sufficiently large \(N\), every free minimizer
+\(Y_N\) and every rigid copy \(L\) of \(L_*\),
+\begin{equation}\label{eq:offsite}
+               \#\{y\in Y_N:\dist(y,L)>\eta\}\ge c\sqrt N .
+\end{equation}
+\end{theorem}
+The tolerance is independent of the lattice placement and of \(N\). This is compatible with a single
+bulk orientation. A layer containing only order \(\sqrt N\) displaced atoms could already account
+for \eqref{eq:offsite}. The strict inequality concerns the energy and does not exclude a given
+macroscopic shape.
+
+\subsection{An equivalent sharp inequality}
+Eliminating the scale gives a statement involving only distances.
+\begin{cor}[A sharp geometric inequality]\label{th:sharp}
+For \(N\ge2\), \(I_6(Y)^2\le KN I_{12}(Y)\). The best constant at a fixed \(N\) satisfies
+\begin{equation}\label{eq:sharp}
+ K_N:=\sup_{\#Y=N}\frac{I_6(Y)^2}{N I_{12}(Y)}
+       =-\frac{E_N}{N},\qquad
+ \frac{c}{\sqrt N}\le K-K_N\le\frac{C}{\sqrt N}.
+\end{equation}
+For the periodic sums defined by \eqref{eq:per} with \(r^{-p}\) in place of \(V\), the inequality
+with constant \(K\) holds for \(N\ge1\), with equality precisely for triangular lattices at
+arbitrary scale.
+\end{cor}
+
+\subsection{Relation to earlier work}\label{s:context}
+\lead{Crystallization and its scales}Blanc and Lewin~\cite[\S\S1.4, 2.1, 2.4 and 2.8]{BL} distinguish several questions about a
+minimizing configuration. The microscopic, macroscopic and prescribed-density problems correspond respectively to
+\eqref{eq:micro}, \eqref{eq:macro} and \eqref{eq:square}. Our exceptional-center estimate
+quantifies the failure of local order; centers selected on the outer boundary can still have
+different microscopic limits.
+
+\lead{From finite crystallization to long-range interactions}For the sticky disk potential of Heitmann and Radin~\cite{HR}, all finite minimizers lie on a
+triangular lattice up to a rigid motion. A hard core precludes overlap and the energy counts
+contacts. De Luca and Friesecke~\cite[Theorem 5.1]{DF} derived this result from a discrete
+Gauss--Bonnet formula and an energy decomposition involving boundary and defect terms.
+Radin~\cite{Radin} treated a soft disk model. For an affine well, Del Nin and De Luca~\cite[Theorem
+3.5]{DD} give a boundary comparison that again yields finite crystallization.
+
+A smooth potential with an attractive tail assigns a nonzero energy to all shells. In particular, an
+atom at the boundary of a finite triangular patch experiences a different field from one in the
+interior. Theil~\cite{Theil} proved crystallization for a class of long-range interactions with a
+narrow well. To see the distinction for the classical exponents, consider the hypotheses in Farmer,
+Esedo\u{g}lu and Smereka~\cite[p.~4, (2)--(5)]{Farmer} attributed there to Theil with cutoff
+parameter \(4/3\). They require \(V''\ge1\) on \((1-\alpha,1+\alpha)\) and \(V\ge-\alpha\) on
+\([1+\alpha,4/3)\), with \(0<\alpha<1/3\). In our normalization
+\[
+ V''(r)=12r^{-14}(13-7r^6).
+\]
+The convexity condition forces \(1+\alpha\le r_c=(13/7)^{1/6}\).
+Since \(V\) increases for \(r\ge1\), this gives \(V(1+\alpha)\le V(r_c)=-133/169<-\alpha\).
+Thus these two requirements are incompatible for \(V\).
+
+\lead{Bravais lattices and larger cells}At fixed covolume, Montgomery's theta theorem~\cite{Mont} gives the triangular minimum for every
+Gaussian. Positive superposition yields the same conclusion for convergent inverse-power lattice
+sums. B\'etermin and Zhang~\cite[Theorem 3.1]{BZ} obtained a high-density triangular minimum for the
+Lennard--Jones energy among Bravais lattices. B\'etermin and Petrache~\cite[Theorem 1.11]{BP}
+reduced optimization over scale to a quotient of Epstein zeta functions. B\'etermin~\cite[Theorem
+1.1]{Betermin} established the global lattice minimum for the classical exponent pair by computer
+assistance. Luo and Wei~\cite{LW} classified minimizers of the associated difference of Epstein zeta
+functions at prescribed scale.
+
+The fixed-density lattice phase diagram differs from \eqref{eq:law}: a many-site period cell
+permits a region of vacuum while retaining the preferred local spacing, giving the flat branch of
+the unrestricted periodic infimum.
+
+\lead{Fourier bounds and signed potentials}Cohn and Kumar~\cite[Proposition 9.3]{CK} developed a Euclidean linear programming bound for energy.
+Sharp joint interpolation of a function and its Fourier transform plays a central role in the
+universal optimality results of Cohn, Kumar, Miller, Radchenko and Viazovska~\cite{CKMRV}. In the
+plane, Sardari~\cite[Theorem 1.7 and \S6.1]{Sardari} studied interpolation on periodic supersets of
+shell indices and proved nonuniqueness for double zeros on triangular shells in the radial Schwartz
+class.
+
+For repulsive interactions, Hardin and Tenpas~\cite[Theorem 1]{HT} treated specific four- and
+six-point periodic problems. Lebl\'e~\cite[Theorems 1 and 2]{Leble} proved local optimality under
+small bounded displacements. OpenAI~\cite[Theorem 1.1]{Atomic} gives a comparison for all locally
+finite sets of centered-disk density one and nonnegative completely monotone functions of squared
+distance. Faulhuber and Petersen~\cite[Theorem 1.2 and Corollary 1.5]{FP} address equality for
+periodic competitors. The inverse-twelfth-power comparison used below falls within this repulsive
+theory. For a distinct long-range problem with a neutralizing background, Muratov and
+Simon~\cite{MS} announce a Voronoi-cell proof of rigidity on compatible tori.
+
+The Lennard--Jones interaction changes sign. Two lower bounds for the separate power sums give no
+lower bound for their difference. We therefore interpolate the signed potential itself at the scale
+where the lattice energy is stationary. Our columns and residue classes come from~\cite[\S3, (9) and
+(13)--(15)]{Atomic}. We change the finite index set, damping and fixed coefficients and solve for
+two different right-hand sides. The proof includes the spectral estimates and sign checks for both
+right-hand sides and uses no universal optimality theorem as an input.
+
+A closely related preprint of Colbrook~\cite{Colbrook}, posted on 31 October 2026, reports a sharp
+bulk-energy bound for arbitrary finite planar Lennard--Jones configurations. Its abstract describes
+a positive-definite minorant built from the atomic Gaussian interpolation family of~\cite{Atomic},
+with a signed Laplace density and interval verification. Thus both the bulk-energy question and the
+broad Fourier strategy overlap with the present work. Our emphasis is the exact contact and
+nondegeneracy information needed for geometric rigidity, the quantitative defect estimate, the
+density law, and the geometry of free clusters. A full comparison of the two constructions and
+of the precise scope of their conclusions is still required; we make no priority assertion on
+this basis.
+
+\lead{From local order to surface energies}Au Yeung, Friesecke and Schmidt~\cite[Theorem 1.1]{AFS} proved compactness at constant density on
+sets of finite perimeter for connected, low-energy configurations with suitable short-range
+interactions. Their Theorem~1.2 identifies a hexagonal Wulff shape under an additional
+crystallization hypothesis. For sticky disks, De Luca, Novaga and Ponsiglione~\cite[Theorems 2.1 and
+2.2]{DNP} retained a variable describing crystal orientation and identified the limiting perimeter
+in the single-crystal regime. Friedrich, Kreutz and Schmidt~\cite[Theorems 2.1 and 2.3]{FKS}
+obtained a surface theory for rigid polycrystals.
+
+For the present long-range potential, our diameter bound uses the absence of large projected gaps in
+a minimizer, an observation related to the layer bounds in~\cite{KS,Lecomte}. We combine it with a
+bound on the number of exposed disks. A local estimate for truncated Voronoi areas then yields
+\eqref{eq:bl}. This proves compactness without assuming that all particles belong to a common
+lattice. The surface cost of a prescribed lattice patch is a useful benchmark.
+Rosakis~\cite[Propositions 4.3 and 5.1]{Ros} studied bond counting and the choice of a dividing
+surface in two dimensions. Del Nin and Petrache~\cite[Theorem 1.1]{DP} give a discrete-to-continuum
+perimeter formula for finite-range lattice interactions. We prove the fixed-lattice minimum formula
+directly for the full tail in \eqref{eq:tau}, keeping the particle count exact.
+
+Surface relaxation is already significant in other models. Theil~\cite{Tsurf} studied a
+two-dimensional mass--spring model. For a chain with Lennard--Jones type interactions, Jansen,
+K\"onig, Schmidt and Theil~\cite[Theorem 2.2]{JKST} separate the missing bonds from a boundary layer
+correction. In the planar problem we obtain a strict improvement over the optimal unrelaxed value by
+moving atoms along a single face. The relaxation energy of an optimal boundary per unit length
+remains to be determined.
+
+\subsection{The Fourier mechanism and organization of the proof}
+The central analytic input is the sharp Fourier comparison theorem of Section~\ref{s:reduce}.
+In physical coordinates it provides, for the signed potential, a radial minorant \(\widetilde g\)
+with \(\widetilde g(y)\le V(|y|)\) for \(y\ne0\), \(\widehat{\widetilde g}\ge0\), and
+\(\widetilde g(0)=2K\). In fact, if \(g\) denotes the normalized kernel in
+Theorem~\ref{th:kernels}, then \(\widetilde g(y)=g(y/(a_*\sqrt b))\). Define
+\(\widetilde D(y)=V(|y|)-\widetilde g(y)\) for \(y\ne0\). The key identity for a finite set is
+\begin{equation}\label{eq:introgap}
+ 2\gap(Y)=\underbrace{\sum_{\substack{x,y\in Y\\x\ne y}}\widetilde D(x-y)}_{\ge0}
+ +\underbrace{\sum_{x,y\in Y}\widetilde g(x-y)}_{\ge0}.
+\end{equation}
+The second term is nonnegative by Fourier positivity. The two terms play different roles:
+the first identifies the admissible pair distances, whereas the second controls the sums of
+interactions about a point. Their combination forces six nearest neighbors in the equality case
+and, by compactness and a localized energy estimate, controls exceptional centers. The periodic
+version is \eqref{eq:gap}. The repulsive comparison yields a second supporting inequality needed
+for the compressed branch of the density law.
+
+The proof is arranged in three stages. Sections~\ref{s:reduce}--\ref{s:free} derive the energy and
+crystallization results from the comparison functions. Sections~\ref{s:macro}--\ref{s:surface}
+use the local estimates to study macroscopic geometry and surface relaxation.
+Sections~\ref{s:split}--\ref{s:positivity} construct the sharp comparisons: a Gaussian splitting
+isolates the algebraic tail, a finite interpolation system is corrected at infinitely many nodes,
+and global sign control follows from explicit margins. Appendix~\ref{s:computer} records the
+finite verification; Appendix~\ref{s:reproduce} records the computational protocol and the status
+of its reproducibility. Section~\ref{s:questions} explains the remaining questions about
+orientation, surface energy and limiting shape.
+
+% ----------------------------------------------------------------------
+\section{Sharp Fourier bounds and periodic crystallization}\label{s:reduce}
+\subsection{The normalized targets}
+Set \(A=b^{-1/2}\La\). Its covolume is one and \(A^*=JA\), where \(J\) is a quarter-turn. Indeed the
+basis dual to a positively oriented basis \(u,v\) of \(A\) is \(-Jv,Ju\). Use
+\[
+ s=b|x|^2,\qquad
+ \widehat g(\xi)=\int_{\RR^2}g(x)e^{-2\pi\ii x\cdot\xi}\dd x .
+\]
+For a radial function we use the same symbol for its expression in \(s\). On the Fourier side
+\(s=b|\xi|^2\). Consider
+\begin{equation}\label{eq:targets}
+ W(s)=\beta s^{-6}-2\gamma s^{-3},\qquad
+ (\beta,\gamma)=
+ \begin{cases}
+ (q^2,q)&\text{for target \(\LL\) (Lennard--Jones)},\\
+ (1,0)&\text{for target \(\PP\) (repulsive)}.
+ \end{cases}
+\end{equation}
+In coordinates \(x=y/(a_*\sqrt b)\) the original potential is \(W_{\LL}(b|x|^2)\). Let
+\begin{equation}\label{eq:nodes}
+ I=\{0,1,3,4,7,9,12,13,16,19,21,25,27,28,31\},
+ \qquad \calN=(I+36\ZZ)\cap(0,\infty).
+\end{equation}
+Every nonzero squared radius of \(A\) or \(A^*\), multiplied by \(b\), belongs to \(\calN\). Indeed
+\(m^2+mn+n^2\) has residues \(0,1,3\) modulo \(4\) and \(0,1,3,4,7\) modulo \(9\). The list follows
+by the Chinese remainder theorem and can include unused radii.
+
+\begin{theorem}[Sharp Fourier comparisons]\label{th:kernels}
+For each target there is a continuous real radial
+\(g=O((1+|x|)^{-6})\) with exponentially decaying Fourier transform such that
+\begin{equation}\label{eq:comp}
+ D(x):=W(b|x|^2)-g(x)\ge0\quad(x\ne0),\qquad \widehat g\ge0 .
+\end{equation}
+Equality \(D(x)=0\) holds precisely when \(b|x|^2\in\calN\). The values at the origin are
+\begin{equation}\label{eq:origin}
+ (g(0),\widehat g(0))=
+ \begin{cases}
+ (2K,0)&\text{for \(\LL\)},\\
+ (5S_{12},6S_{12})&\text{for \(\PP\)} .
+ \end{cases}
+\end{equation}
+For the Lennard--Jones target there is also \(c_0>0\) such that
+\begin{equation}\label{eq:quadratic}
+ D(x)\ge c_0(s-1)^2\quad\text{whenever }|s-1|\le 1/8,\qquad s=b|x|^2.
+\end{equation}
+\end{theorem}
+\begin{proof}
+Sections~\ref{s:split}--\ref{s:positivity} prove the comparison under the explicit finite
+conditions \allct. Proposition~\ref{pr:verified} supplies the finite verification recorded in
+Appendix~\ref{s:computer}.
+\end{proof}
+We first derive the consequences of the comparison theorem.
+
+\subsection{A positive quadratic form}
+In normalized coordinates let \(\Gamma\) be the period lattice, \(x_i\) the representatives, and
+\(z_{ijp}=x_i-x_j+p\). Put \(G_{ij}=\sum_{p\in\Gamma}g(z_{ijp})\). For every \(c\in\RR^N\),
+\begin{equation}\label{eq:psd}
+ c^\top Gc=\frac{1}{\covol(\Gamma)}
+ \sum_{\xi\in\Gamma^*}\widehat g(\xi)
+ \left|\sum_i c_i e^{2\pi\ii\xi\cdot x_i}\right|^2\ge0.
+\end{equation}
+The periodization converges absolutely and uniformly on compact sets. Its Fourier coefficients are
+absolutely summable, so uniqueness of Fourier series proves \eqref{eq:psd}. For a finite set without
+images, Fourier inversion gives the same positivity for \(G_{ij}=g(x_i-x_j)\).
+
+\subsection{Equality determines all six neighbors}\label{s:rigid}
+Write \(E_W=\frac12\sum_{i,j,p}'W(b|z_{ijp}|^2)\) in the current coordinates. Inserting \(g\) and
+restoring the diagonal gives the exact identity
+\begin{equation}\label{eq:gap}
+ 2E_W+Ng(0)=\sum_{i,j,p}'D(z_{ijp})+\one^\top G\one ,
+\end{equation}
+where \(\one\) is the vector of ones. The same identity holds in free space with \(p=0\) only. For
+target \(\LL\) this proves the lower bound in \mainref{}. At equality each \(D\) vanishes,
+and \(G\one=0\) by positive semidefiniteness.
+
+\begin{lemma}[Rigidity from row sums]\label{lem:rigidity}
+Suppose \(Z\subset\RR^2\) is nonempty, the squared distances between distinct points belong to
+\(\calN\), and each \(z\in Z\) satisfies
+\begin{equation}\label{eq:row}
+ qS_6+\sum_{z'\in Z\setminus\{z\}} W_{\LL}(|z-z'|^2)=0.
+\end{equation}
+Under \ct{1}, \(Z\) is a translate and rotation of \(\La\).
+\end{lemma}
+\begin{proof}
+The points are separated by at least one. Packing disjoint open disks of radius \(1/2\) gives
+quadratic counting growth, hence absolute convergence. Fix \(z\). There are at most six points at
+unit distance, since consecutive directions have angles at least \(\pi/3\). Let their number be
+\(m\). All other distances \(r_j\) are at least \(\sqrt3\), since \(\calN\cap(1,3)=\varnothing\).
+
+For \(t\ge\sqrt3\), the disks of points within distance \(t\) of \(z\) are contained in the disk of
+radius \(t+1/2\). Subtract the center and its \(m\) neighbors to obtain
+\[
+ N_z(t)=\#\{j:r_j\le t\}\le4(t+1/2)^2-1-m=4t^2+4t-m.
+\]
+Consequently
+\begin{equation}\label{eq:count}
+ \sum_j r_j^{-6}=\int_{\sqrt3}^\infty 6t^{-7}N_z(t)\dd t
+ \le \frac23+\frac{8}{15\sqrt3}-\frac{m}{27}.
+\end{equation}
+Since \(W_{\LL}(1)\ge-1\) and \(W_{\LL}(r^2)\ge-2qr^{-6}\), the left side of \eqref{eq:row} is at
+least
+\[
+ qS_6-m-2q\left(\frac23+\frac{8}{15\sqrt3}-\frac{m}{27}\right).
+\]
+This decreases in \(m\) and is positive at \(m=5\) by \ct{1}. Thus \(m=6\) with all angles
+\(\pi/3\). Each neighbor shares a direction back to the original point, fixing its entire set of six
+directions. Iterating gives a complete triangular lattice. Its covering radius \(1/\sqrt3<1\)
+excludes further points.
+\end{proof}
+
+\begin{proof}[Proof of \mainref{}, part (i)]
+At equality the row sum at each site contains \(g(0)=2K=qS_6\) once. Its remaining terms run through
+the entire lift away from the chosen center, including nonzero images of that center. By
+\eqref{eq:comp} these terms equal the corresponding potential values. Apply Lemma~\ref{lem:rigidity}
+to \(Z=X/a_*\). Conversely the triangular lift gives \(2e_*\) per row in the interaction sum. Every
+period belongs to its translation lattice, whose cosets modulo \(\Gamma_0\) are precisely the \(N\)
+representatives.
+\end{proof}
+
+% ----------------------------------------------------------------------
+\section{The energy--density law and finite windows}\label{s:law}
+\subsection{Compression and dilution}
+In \eqref{eq:gap}, for target \(\PP\) and a normalized periodic set of density one,
+\(\covol(\Gamma)=N\). Keeping just the zero mode of \eqref{eq:psd} gives
+\begin{equation}\label{eq:riesz}
+ \frac{E_{W_{\PP}}}{N}\ge
+ \frac{\widehat g_{\PP}(0)-g_{\PP}(0)}2=\frac{S_{12}}2 .
+\end{equation}
+The lattice \(A\) attains this bound.
+
+\begin{proof}[Proof of Theorem~\ref{th:density}]
+For a set of density \(\rho\) rescale by \(x=\sqrt\rho\, y\), so that the new density is one. Put
+\(t=(\rho/\rho_*)^3\). As \((b\rho)^3=qt\), we have for \(s=b|x|^2\)
+\begin{equation}\label{eq:mix}
+ V(|y|)=tW_{\LL}(s)+q^2t(t-1)W_{\PP}(s).
+\end{equation}
+For \(t\ge1\) both coefficients are nonnegative. The two lower bounds therefore give
+\[
+ \eper(X)\ge -tK+q^2t(t-1)\frac{S_{12}}2
+             =-K+K(t-1)^2.
+\]
+The lattice \(A\) in the new coordinates attains both bounds. Since \(t>0\), equality forces
+equality for \(\LL\), which fixes the lift by \mainref{}.
+
+For \(\rho<\rho_*\), \mainref{} gives \(\eper(X)\ge-K\) and rules out attainment. Take the
+\(m^2\) points \(a_*(i e_1+j e_2)\), \(0\le i,j<m\), with period lattice \(m a(\rho)\La\). The
+distance between different copies is at least \(b m(a(\rho)-a_*)\), by projecting onto a normal to
+one of the basis directions. Hence all cross interactions are negative for large \(m\).
+
+In the isolated patch at most \(m(|i|+|j|)\) directed pairs are missing for a displacement \(v=i
+e_1+j e_2\). As \(\sum_{v\ne0}|v|\,|V(a_*|v|)|<\infty\), this costs \(O(m)\) energy. Thus
+\(\eper(X)\le-K+O(m^{-1})\), as required. See Figure~\ref{fig:geometry} for an example.
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+ \begin{scope}[shift={(0,0)},x={(.36cm,0cm)},y={(.18cm,.311769cm)}]
+ \def\widthv{9.899495}
+ \draw[slate,thick] (0,0)--(\widthv,0)--(\widthv,\widthv)--(0,\widthv)--cycle;
+ \begin{scope}[shift={(1.449747,1.449747)}]
+ \fill[tint] (0,0)--(7,0)--(7,7)--(0,7)--cycle;
+ \foreach \i in {0,...,6}{\foreach \j in {0,...,6}{
+   \fill[sea] (\i+.5,\j+.5) circle[radius=1.38pt];}}
+ \end{scope}
+ \node[text=ink,below] at (7.425,-.10) {Periodic cell};
+ \end{scope}
+ \begin{scope}[shift={(9.30,1.543)}]
+ \fill[tint] (0,0)--(90:1.543) arc[start angle=90,end angle=270,radius=1.543cm]--cycle;
+ \draw[line,thin] (0,-1.543)--(0,1.543);
+ \draw[slate,thick] (0,0) circle[radius=1.543cm];
+ \foreach \i in {-8,...,3}{\foreach \j in {-5,...,5}{
+   \pgfmathsetmacro{\xp}{.36*(\i+.5*\j)}
+   \pgfmathsetmacro{\yp}{.311769*\j}
+   \pgfmathtruncatemacro{\inside}{(\xp <= 0.00001) && (\xp*\xp+\yp*\yp < 2.3808)}
+   \ifnum\inside=1 \fill[sea] (\xp,\yp) circle[radius=1.38pt];\fi
+ }}
+ \node[text=ink,below] at (0,-1.574) {Centered disk};
+ \end{scope}
+\end{tikzpicture}\par
+\caption{Two constructions at density \(\rho_*/2\). A finite patch occupies half of each period cell
+on the left. On the right, a single infinite half-plane of the lattice intersects an expanding disk.
+Boundary counts affect its density by \(O(R^{-1})\).}\label{fig:geometry}
+\end{figure}
+
+\subsection{A boundary estimate for the repulsive term}
+In the following lemma \(E_{W_{\PP}}(Z)\) denotes the free pair energy in the normalized variables.
+The estimate retains its dependence on both particle count and area. This will give local
+information even at high density.
+
+\begin{lemma}\label{lem:window}
+If a square or disk \(Q\) of area \(A_Q\) contains a finite set \(Z\) of \(n\) points, then
+\begin{equation}\label{eq:tangent}
+ E_{W_{\PP}}(Z)\ \ge\
+ \frac{S_{12}}2(7n-6A_Q)-C(1+\sqrt{A_Q}).
+\end{equation}
+The constant is independent of the set and the window.
+\end{lemma}
+\begin{proof}
+Write \(g=g_{\PP}\). First assume a fixed positive lower bound \(\delta'\) on point separation. Let
+\(\mu\) be counting measure on \(Z\) and \(\nu=\one_Q\,dx\). The symmetric bilinear form
+\[
+ \langle\mu,\nu\rangle_g=\iint g(x-y)\dd\mu(x)\dd\nu(y)
+\]
+is nonnegative on the diagonal for finite signed measures by Fourier inversion. Apply this to
+\(\mu-\nu\). For \(x\in Q\), with \(d_Q(x)=\dist(x,\partial Q)\), the missing integral satisfies
+\[
+ \left|\int_Qg(x-y)\dd y-\widehat g(0)\right|
+ \le\int_{|z|\ge d_Q(x)} |g(z)|\dd z
+ \le C(1+d_Q(x))^{-4}.
+\]
+Each strip \(j\le d_Q<j+1\) has area at most \(C(1+\sqrt{A_Q})\), also after enlargement by a fixed
+distance. Packing disjoint disks around its points gives the same bound for their number with a
+constant depending on \(\delta'\). Summing over integer \(j\ge0\), we obtain
+\[
+ \langle\mu,\mu\rangle_g
+ \ge 2\langle\mu,\nu\rangle_g-\langle\nu,\nu\rangle_g
+ \ge (2n-A_Q)\widehat g(0)-C_{\delta'}(1+\sqrt{A_Q}).
+\]
+Insert \(g(0)=5S_{12}\) and \(\widehat g(0)=6S_{12}\) in \eqref{eq:gap}. This proves
+\eqref{eq:tangent} for separated sets.
+
+Now fix \(\delta'>0\) so small that \((b(\delta')^2)^{-6}\ge 7S_{12}/2\).
+While a pair is closer than \(\delta'\), delete one endpoint. The repulsive energy drops by at least
+\(7S_{12}/2\) at each deletion. Apply the separated estimate to the remaining set in the original
+window. Adding the costs of the deletions restores exactly the required coefficient of \(n\).
+\end{proof}
+
+For \(Y\) in a square or disk \(Q\), choose any \(\rho\ge\rho_*\), set \(t=(\rho/\rho_*)^3\) and
+\(\lambda=\sqrt{\rho/\rho_*}\). In \eqref{eq:mix} the \(\LL\) contribution on \(\sqrt\rho\,Y\) is
+the original potential on \(\lambda Y\). For \(n=\#Y\), Lemma~\ref{lem:window} in the window
+\(\sqrt\rho\,Q\) gives
+\begin{equation}\label{eq:windowgap}
+\begin{split}
+ \efree(Y)-n\Phi(\rho)
+ &\ge t\gap(\lambda Y)+6Kt(t-1)(n-\rho|Q|)\\
+ &\hspace{12mm}-Cq^2t(t-1)(1+\sqrt{\rho|Q|}).
+\end{split}
+\end{equation}
+Here we used \(q^2 S_{12}/2=K\). When \(0<\rho<\rho_*\), simply use
+\(\efree(Y)-n\Phi(\rho)=\gap(Y)\ge0\).
+
+\subsection{Squares and disk averages}
+We record a boundary estimate for a triangular lattice of spacing \(a\) in a compact subinterval of
+\((0,\infty)\). In a square, disk, circular sector or disk cut by a line, of diameter \(O(L)\),
+\(L\ge1\), the number \(M\) of lattice points equals the area divided by \(ba^2\), up to \(O(L)\).
+Indeed, the translates of a bounded fundamental cell that meet the boundary lie in a strip of
+bounded width.
+
+The energy of these points differs from \(M e(a)\) by \(O(L)\), uniformly in the spacings under
+consideration. For displacement \(av\), \(v\in\La\setminus\{0\}\), a missing pair starts within
+\(a|v|\) of the boundary. The strip contains at most \(CL(1+|v|)\) points for \(|v|\le L\). For
+\(|v|>L\) the total count \(O(L^2)\) suffices. Sum against \(|V(a|v|)|\), using its finite first
+moment on the lattice.
+
+\begin{proof}[Proof of Corollary~\ref{th:windows}]
+The lower bound in \eqref{eq:square} follows from \eqref{eq:windowgap} and the free inequality
+\eqref{eq:gap}. For the upper bound, set \(r=\max\{\rho,\rho_*\}\), \(L=\sqrt{N/r}\). In a
+concentric copy of the window of area \(L^2\), use the triangular lattice with spacing
+\(a(r)(1-c_2/L)\). For sufficiently large fixed \(c_2\), the count is between \(N\) and
+\(N+O_\rho(L)\) for large \(N\). This follows from the uniform boundary estimate, since the leading
+increase in count is \(2rc_2L\). Removing the surplus costs \(O_\rho(L)\) by uniform absolute
+summability at each site. The change in spacing costs another \(O_\rho(L)\) by smoothness of \(e\),
+and \(e(a(r))=\Phi(\rho)\).
+
+For disks, \(N_R-\rho\pi R^2=o(N_R)\). Divide \eqref{eq:windowgap} by \(N_R\) if \(\rho\ge\rho_*\)
+and use \eqref{eq:gap} otherwise. To attain the limiting bound, take \(a(\rho)\La\) at or above
+\(\rho_*\). Below it, restrict \(a_*\La\) to a sector of opening \(2\pi\rho/\rho_*\). The preceding
+boundary estimates give the density and energy limits. The half-plane example is shown in
+Figure~\ref{fig:geometry}.
+\end{proof}
+
+% ----------------------------------------------------------------------
+\section{Quantitative crystallization of free clusters}\label{s:free}
+\subsection{Compactness, separation and energy excess}
+Use target \(\LL\) throughout this section and put \(z_i=y_i/a_*\), \(x_i=z_i/\sqrt b\). Constants
+denoted by \(C\) may change from line to line.
+
+\begin{lemma}\label{lem:sep}
+The free minimum exists. The \(z_i\) of any minimizer have separation at least
+\(\delta=(q/21.6)^{1/6}\), and \(0\le E_N+KN\le C\sqrt N\).
+\end{lemma}
+\begin{proof}
+Argue by induction, starting with one point. For \(1\le j<N\), place minimizers of sizes \(j,N-j\)
+at large finite distance so that all cross terms are negative. This gives \(E_N<E_j+E_{N-j}\) for
+the infima. Collisions are impossible along a minimizing sequence since \(V\ge-1\) and
+\(V(0+)=+\infty\). If the diameter is unbounded, choose a subsequence along which it diverges and
+all pair distances converge in \([0,\infty]\). Finiteness of the limiting distance partitions the
+points into at least two classes. Cross terms between one class and its complement tend to zero,
+contradicting the strict inequality. Fixing one point now gives a convergent subsequence.
+
+For \(N\ge2\) let \(d_0\) be the minimum distance in \(z\)-coordinates. The interaction of one
+endpoint of a shortest pair with all remaining points is nonpositive, by moving this endpoint to
+infinity. If \(r_j\) are their distances from it, disk counting as in \eqref{eq:count} yields
+\[
+ \sum_j r_j^{-6}\le\int_{d_0}^\infty
+ 6t^{-7}\left(4(t/d_0+1/2)^2-1\right)\dd t
+ =\left(6+\frac{24}{5}\right)d_0^{-6}.
+\]
+Keeping only the shortest repulsive term gives \(q^2d_0^{-12}\le21.6q d_0^{-6}\). This proves
+separation. The lower bound follows from \eqref{eq:gap}, and the square trial set in
+\eqref{eq:square} at density \(\rho_*\) gives the upper bound.
+\end{proof}
+
+For any finite set with this separation define the nonnegative local quantity
+\begin{equation}\label{eq:local}
+ Z_i=|(G\one)_i|^2+\sum_{j\ne i}D(x_i-x_j).
+\end{equation}
+By separation and the decay of \(g\), \(\max_i\sum_j |G_{ij}|\le C\). The spectrum of the real
+symmetric positive semidefinite matrix \(G\) lies in \([0,C]\). Thus \(G^2\preceq CG\), and
+\eqref{eq:gap} gives
+\begin{equation}\label{eq:budget}
+ \sum_i Z_i\le 2\max(1,C)\big(\efree(Y)+KN\big).
+\end{equation}
+\begin{lemma}\label{lem:local}
+Fix \(\calU\) as in \mainref{}. Call a center exceptional if it is counted in
+\eqref{eq:bad}. There are \(R_0<\infty\) and \(\eps>0\), depending only on \(\calU\) and the
+potential, such that for every finite set with the stated separation and every exceptional center
+\(i\),
+\[
+ \sum_{|z_j-z_i|\le R_0} Z_j\ge\eps .
+\]
+\end{lemma}
+The neighborhood in this lemma allows the row-sum identity to pass to every point of a local limit
+simultaneously.
+
+\begin{proof}[Proof of Lemma~\ref{lem:local}]
+Otherwise choose exceptional centers with the sum in the ball of integer radius \(l\) less than
+\(1/l\), and translate each center to zero. The separation bound gives a uniform bound on the count
+in each compact set. A diagonal subsequence converges vaguely to a separated point measure
+containing the origin. Indeed, in any bounded open ball the points can be extracted in a larger
+closed ball, with separation preventing multiplicities. The limit belongs to the closed complement
+of \(\calU\).
+
+Each limit point is approached by bounded points for which the corresponding \(Z_j\) tend to zero.
+Nonnegativity and continuity off the diagonal show that \(D\) vanishes on every pair in the limit.
+At each center the absolute kernel sum from distances larger than \(T\ge1\) is bounded uniformly by
+\[
+ C\sum_{k\ge0}(2^kT)^2(2^kT)^{-6}\le C'T^{-4}.
+\]
+Using continuous cutoffs and then sending \(T\) to infinity passes the zero row sums to every limit
+point. The diagonal value is \(qS_6\), and the other entries equal \(W_{\LL}\) by contact.
+Lemma~\ref{lem:rigidity} makes the limit a rotated triangular lattice containing zero. This
+contradicts the choice of \(\calU\).
+\end{proof}
+
+\subsection{Removing the separation assumption}
+\begin{prop}\label{pr:bad}
+For every fixed \(\calU\) as in \mainref{}, inequality~\eqref{eq:bad} holds for all
+finite sets.
+\end{prop}
+\begin{proof}
+First suppose the separation in the \(z\)-coordinates is at least \(\delta\).
+Every point lies in only a bounded number of the balls of radius \(R_0\) centered at other
+particles. Summing Lemma~\ref{lem:local} and applying \eqref{eq:budget} gives
+\begin{equation}\label{eq:exception}
+                \bad_{\calU}(Y,a_*)\le C_{\calU}\gap(Y).
+\end{equation}
+
+For the general case choose an open neighborhood \(\calU'\) of \(\calT\) inside \(\calU\) whose
+membership is determined inside some ball \(B_L\). Indeed, cover the compact family \(\calT\) by
+finitely many basic open neighborhoods in \(\calU\), each specified by finitely many compactly
+supported tests, and take their union.
+
+As long as the shortest normalized distance \(d_0\) is less than \(\delta\), remove one endpoint of
+a shortest pair. The packing estimate in the proof of Lemma~\ref{lem:sep} applies at this distance
+to the current set, regardless of minimality. The interaction energy of the removed point is at
+least
+\[
+ q^2d_0^{-12}-21.6q d_0^{-6}>0 .
+\]
+Consequently each deletion decreases \(\gap\) by at least \(K\). If \(Y'\) is the final set and
+\(k\) points have been deleted, then
+\[
+                 \gap(Y')+Kk\le \gap(Y).
+\]
+By separation in \(Y'\), at most \(C_L k\) surviving centers lie within normalized distance \(L\) of
+a deleted point. At all other surviving centers the tests for \(\calU'\) give the same result before
+and after deletion. Thus
+\[
+ \bad_{\calU}(Y,a_*)\le k+C_L k+\bad_{\calU'}(Y',a_*).
+\]
+Use \eqref{eq:exception} for \(Y'\) and \(\gap(Y')\ge0\) to conclude.
+\end{proof}
+
+\subsection{The exposed boundary}
+\begin{proof}[Proof of \mainref{}, parts (ii) and (iii)]
+It remains to prove the lower bound in \eqref{eq:surface}. Let \(\calU_0\) require, for some
+rotation, positive mass in each of the six open balls of radius \(1/10\) around the ideal unit
+neighbors. For each fixed rotation these conditions are open by testing with nonnegative continuous
+functions supported in the balls. Their union over rotations is open.
+
+Let \(Y\) be a free minimizer and put \(Z=Y/a_*\). Set
+\[
+             D_Z=\bigcup_{z\in Z}\overline B(z,1),\qquad
+             M=\bad_{\calU_0}(Y,a_*).
+\]
+Every point on the unit circle of a nonexceptional center is within \(2\sin(\pi/12)+1/10<1\) of an
+actual neighbor, hence belongs to the interior of \(D_Z\). It follows that
+\begin{equation}\label{eq:exposed}
+ \partial D_Z\subset\bigcup_{z\ {\rm exceptional}}\partial B(z,1),
+ \qquad \Per(D_Z)\le 2\pi M,\qquad |D_Z|\ge N\pi(\delta/2)^2 .
+\end{equation}
+The last inequality uses disjoint disks of radius \(\delta/2\).
+The planar isoperimetric inequality yields \(M\ge\delta\sqrt N/2\).
+Proposition~\ref{pr:bad} now gives the desired lower bound. Existence and the upper bound follow
+from Lemma~\ref{lem:sep}.
+\end{proof}
+
+\subsection{Translated limits}
+\begin{proof}[Proof of Corollary~\ref{cor:micro}]
+For free configurations, divide \eqref{eq:bad} by \(N\). For a window of area \(N/\rho\), put
+\(r=\max\{\rho,\rho_*\}\) and \(\lambda=\sqrt{r/\rho_*}\). Then \(a(r)=a_*/\lambda\).
+By \eqref{eq:windowgap} if \(\rho\ge\rho_*\), and by the definition of \(\gap\) otherwise,
+\[
+ 0\le\gap(\lambda Y_N)
+ \le C_\rho\big(\efree(Y_N)-N\Phi(\rho)+C'_\rho\sqrt N\big)
+\]
+with suitable positive constants. Apply Proposition~\ref{pr:bad} to \(\lambda Y_N\) and use
+\(\nu^{a_*}_{\lambda Y_N,\lambda y}=\nu^{a(r)}_{Y_N,y}\).
+For exact window minimizers use \eqref{eq:square}. Such minimizers exist by compactness and
+divergence of \(V\) at collisions.
+
+Let \(a\) be the relevant spacing and \(d_{\rm v}\) a bounded metric for vague convergence on
+positive Radon measures. For every \(j\ge1\) take the open \(1/j\)-neighborhood of \(\calT\). The
+probability estimate just proved gives a strictly increasing sequence \(N_j\) and centers \(y_j\)
+with \(d_{\rm v}(\nu^{a}_{Y_{N_j},y_j},\nu_{R_j})<1/j\) for some \(R_j\in\SO\).
+Pass to a subsequence on which \(R_j\to R\). The map \(R\mapsto\nu_R\) is continuous since only
+finitely many lattice points can enter the support of a fixed test. Undo the dilation by pushing
+forward under \(x\mapsto ax\). This gives \eqref{eq:micro} with the asserted spacing.
+\end{proof}
+
+\begin{remark}
+The argument also applies to the finite sections of any set in \eqref{eq:disk} along radii on which
+the energy per particle tends to \(\Phi(\rho)\). In \eqref{eq:windowgap} both the discrepancy
+\(N_R-\rho\pi R^2\) and the boundary error are \(o(N_R)\). The local observations here use particles
+of the finite section.
+\end{remark}
+
+\subsection{Optimization over scale}
+\begin{proof}[Proof of Corollary~\ref{th:sharp}]
+For \(N\ge2\) write \(u=\lambda^{-6}\). Completing the square gives
+\[
+ \inf_{\lambda>0}\efree(\lambda Y)=
+ \min_{u>0}\{u^2 I_{12}(Y)-2uI_6(Y)\}=-\frac{I_6(Y)^2}{I_{12}(Y)} .
+\]
+Taking the infimum over \(Y\) proves \eqref{eq:sharp} by \eqref{eq:surface}. Equality at \(K_N\)
+holds precisely for dilations of free minimizers. For periodic sets dilate both sites and periods.
+The same calculation and \mainref{} give the asserted constant and equality
+classification.
+\end{proof}
+
+% ----------------------------------------------------------------------
+\section{Macroscopic compactness}\label{s:macro}
+\subsection{Projection and diameter}
+The estimate on the exposed circles has another consequence. It controls the diameter once an empty
+slab cannot separate two parts of a minimizer.
+
+\begin{lemma}\label{lem:proj}
+For a free minimizer \(Y\), the gap between consecutive distinct projections onto any line is at
+most \(1\) in physical units. Moreover
+\(\diam Y\le 2a_*\bad_{\calU_0}(Y,a_*)\), with \(\calU_0\) from \eqref{eq:exposed}.
+\end{lemma}
+\begin{proof}
+Fix a unit vector \(u\). If a gap \(g>1\) occurs among the \(y\cdot u\), translate the particles on
+the higher side by \(-\tau u\) with \(0<\tau<g-1\). Every distance across the cut strictly decreases
+and remains larger than \(1\). Since \(V'(r)=12r^{-13}(r^6-1)>0\) there, this strictly decreases the
+total energy.
+
+As \(2a_*>1\), the projection of \(a_*D_Z\) is an interval. Each line perpendicular to \(u\) that
+meets this union of disks also meets its boundary, by compactness. Thus the projection of the entire
+union is covered by projections of the exceptional circles in \eqref{eq:exposed}. Each projects to
+an interval of length \(2a_*\). Take \(u\) parallel to a diameter of \(Y\).
+\end{proof}
+
+\subsection{Local areas}
+For a separated set \(Z=Y/a_*\) and \(z_i\in Z\), use the truncated Voronoi cell
+\[
+ T_i=\{x\in\overline B(z_i,1): |x-z_i|\le |x-z_j|\text{ for all }z_j\in Z\}.
+\]
+These sets partition \(D_Z\) up to null sets. The corresponding area in the full unit triangular
+lattice is \(b\). The truncation keeps boundary cells bounded and leaves the ideal hexagon
+unchanged.
+
+\begin{lemma}[Area discrepancy]\label{lem:area}
+If \(Z\) has separation at least \(\delta\) from Lemma~\ref{lem:sep}, then
+\begin{equation}\label{eq:area}
+                        \sum_i\big(|T_i|-b\big)^2\le C\gap(Y).
+\end{equation}
+\end{lemma}
+\begin{proof}
+The quadratic contact in \eqref{eq:quadratic} gives numbers \(c_0,\eta>0\) with
+\begin{equation}\label{eq:bond}
+ D\big((z-z')/\sqrt b\big)\ge c_0\big(|z-z'|^2-1\big)^2
+ \qquad\text{if }\ \big||z-z'|^2-1\big|<\eta .
+\end{equation}
+We use the Lennard--Jones target. Choose \(\eps>0\) small. Call a center regular if, after
+translating it to zero and rotating, the other points in \(\overline B(0,3/2)\) are exactly six
+points \(p_1,\ldots,p_6\), each within \(\eps\) of its corresponding vertex of the regular unit
+hexagon in cyclic order. On the separated configurations under consideration this holds throughout
+some open neighborhood of \(\calT\). Indeed, in any sequence converging vaguely to \(\nu_R\), the
+points in this ball eventually match those of the limit since its boundary has zero mass and the
+limit is simple. Compactness of \(\calT\) gives the assertion. By \eqref{eq:bad} the number of
+irregular centers is at most \(C_\eps\gap(Y)\). Their contribution is bounded since \(|T_i|\le\pi\).
+
+At a regular center the six half-planes \(2x\cdot p_j\le |p_j|^2\) cut out a hexagon contained in
+\(B(0,3/4)\) for sufficiently small \(\eps\). At the ideal configuration the circumradius is
+\(1/\sqrt3\), neighboring boundary lines are transverse, and the other inequalities at each vertex
+are strict. These properties persist by continuity. All points at distance at least \(3/2\) give
+redundant inequalities, and the truncation is inactive. The area is a smooth function of the six
+vectors in this neighborhood, as follows by intersecting neighboring lines and using the polygon
+area formula.
+
+Write \(p_7=p_1\). Rotate once more to place \(p_1\) on the positive horizontal axis. The radii and
+the angles between consecutive vectors are locally Lipschitz functions of
+\[
+               |p_j|^2,\qquad |p_{j+1}-p_j|^2,\qquad 1\le j\le6 .
+\]
+For the angles this follows from the cosine law near \(\pi/3\), where the derivative of the inverse
+cosine is bounded. Starting at \(p_1\), these data recover all six vectors locally. The area
+estimate and Cauchy--Schwarz therefore give
+\[
+ (|T_i|-b)^2\le C\sum_{j=1}^6
+ \left((|p_j|^2-1)^2+(|p_{j+1}-p_j|^2-1)^2\right).
+\]
+Choose \(\eps\) so that \eqref{eq:bond} applies to every edge on the right. Any given pair occurs
+for only boundedly many centers, by separation and the fixed radius \(3/2\). Summing and using the
+nonnegative terms in \eqref{eq:gap} proves \eqref{eq:area}.
+\end{proof}
+
+\subsection{Passage to the continuum}
+\begin{proof}[Proof of Theorem~\ref{th:macro}]
+Lemma~\ref{lem:proj} and \eqref{eq:bad} give the upper diameter bound. Disjoint normalized disks of
+radius \(\delta/2\) centered at the \(N\) points fit in a disk of radius \(\diam Z+\delta/2\),
+giving the lower bound for \(N\ge2\).
+The sets \(\Omega_N\) are thus uniformly bounded. By \eqref{eq:exposed},
+\[
+ \Per(\Omega_N)\le\frac{2\pi a_*}{\sqrt N}\bad_{\calU_0}(Y_N,a_*)\le C .
+\]
+In particular their indicators are precompact in \(L^1\) by compactness for sets of finite
+perimeter~\cite[Chapter~12]{Maggi}. Every limit is, after modification on a null set, the indicator
+of a bounded set of finite perimeter.
+
+For each \(y_i=a_*z_i\), write \(x_i'=(y_i-p_N)/\sqrt N\) and \(T_i'=(a_*T_i-p_N)/\sqrt N\).
+Then \(T_i'\subset\overline B(x_i',a_*/\sqrt N)\) and \(\rho_*|T_i'|=|T_i|/(bN)\).
+By Lemma~\ref{lem:area},
+\[
+ \sum_i\left|N^{-1}-\rho_*|T_i'|\right|
+ \le \frac{1}{b\sqrt N}\left(\sum_i(|T_i|-b)^2\right)^{1/2}
+ \le C\sqrt{\gap(Y_N)/N}\le C N^{-1/4}.
+\]
+Recall that the \(T_i'\) partition \(\Omega_N\) up to their boundaries. Replacing \(\varphi\) by
+\(\varphi(x_i')\) on each \(T_i'\) costs at most
+\(\rho_*|\Omega_N|a_*N^{-1/2}\operatorname{Lip}(\varphi)\) in the integral. This proves
+\eqref{eq:bl}. Taking \(\varphi=1\) identifies the area in the limit. Uniform boundedness of the
+supports and approximation by Lipschitz functions give weak convergence of the probability measures
+in \eqref{eq:macro}.
+\end{proof}
+
+\subsection{Filling a prescribed window}
+For this subsection let \(Q\) be a fixed closed square or disk of area \(1/\rho\), let
+\(Y_N\subset\sqrt N Q\) have \(N\) sites, and set
+\[
+ r=\max\{\rho,\rho_*\},\qquad
+ \mu_N=N^{-1}\sum_{y\in Y_N}\delta_{y/\sqrt N},\qquad
+ U_N=N^{-1/2}\bigcup_{y\in Y_N}\overline B(y,a(r)).
+\]
+\begin{cor}[Macroscopic density in windows]\label{cor:fill}
+Suppose \(\efree(Y_N)=N\Phi(\rho)+o(N)\).
+Every weak limit of \(\mu_N\) has density bounded above by \(r\).
+If \(\rho\ge\rho_*\), then \(\mu_N\rightharpoonup\rho\one_Q\,dx\) along the full sequence.
+If the error in the energy is \(O(\sqrt N)\), the following more precise statements hold.
+\begin{enumerate}[label=(\roman*)]
+ \item For \(\rho\ge\rho_*\), the bounded Lipschitz distance to \(\rho\one_Q\,dx\) is \(O_\rho(N^{-1/4})\).
+ \item For \(0<\rho<\rho_*\), every subsequence has a further subsequence along which \(\mu_N\rightharpoonup \rho_*\one_U\,dx\) for a set \(U\subset Q\) of finite perimeter and area \(1/\rho_*\).
+\end{enumerate}
+In particular these conclusions apply to exact window minimizers.
+\end{cor}
+\begin{proof}
+Put \(\lambda=\sqrt{r/\rho_*}\) and \(G_N=\gap(\lambda Y_N)\). By the proof of
+Corollary~\ref{cor:micro}, \(G_N=o(N)\), or \(G_N=O(\sqrt N)\) under the stronger bound. Apply the
+deletion procedure of Proposition~\ref{pr:bad} to \(\lambda Y_N\). The remaining set has excess at
+most \(G_N\), and the number removed is at most \(G_N/K\).
+
+For the survivors repeat the argument for \eqref{eq:bl}, keeping the original normalization by \(N\)
+and scaling all lengths back by \(1/\lambda\). Each scaled cell then contributes mass \(|T_i|/(bN)\)
+at density \(r\). Inserting the deleted sites back changes the discrete mass by \(O(G_N/N)\) and the
+area of the union of disks by at most \(C_\rho G_N/N\). Thus
+\begin{equation}\label{eq:fillbl}
+ \sup_{\|\varphi\|_\infty+\operatorname{Lip}(\varphi)\le1}
+ \left|\int\varphi\dd\mu_N-r\int_{U_N}\varphi\dd x\right|
+ \le C_\rho\left(\sqrt{G_N/N}+N^{-1/2}\right).
+\end{equation}
+Testing with nonnegative functions shows that every limit is dominated by \(r\,dx\). Moreover
+\(|U_N\setminus Q|=O_\rho(N^{-1/2})\) by the boundary strip estimate. If \(r=\rho\), testing with
+\(1\) bounds \(|U_N\mathbin{\triangle}Q|\) by a constant times the right side of \eqref{eq:fillbl}.
+This gives both claims for \(\rho\ge\rho_*\).
+
+If \(G_N=O(\sqrt N)\), the exposed-circle argument and \eqref{eq:bad} bound \(\Per(U_N)\) by
+\(C_\rho G_N/\sqrt N\). This perimeter bound uses no separation. Compactness in \(L^1\), the
+boundary strip estimate and \eqref{eq:fillbl} now give (ii).
+\end{proof}
+
+% ----------------------------------------------------------------------
+\section{Surface energy and boundary relaxation}\label{s:surface}
+We prove Theorem~\ref{th:relax} in three steps. First we compute the asymptotic cost of the best
+subset of \(L_*\) with exactly \(N\) sites. We then decrease that cost by moving atoms on one
+straight edge of a trial configuration. Finally we use periodic optimality to control the gain from
+displacing many particles by very small amounts.
+
+\subsection{The fixed lattice}
+All sums over \(p\) in this section run through \(L_*\setminus\{0\}\) unless otherwise indicated. By
+\ct{1} we have \(a_*>2^{-1/6}\) and hence \(w_p>0\). Also \(\sum_p w_p|p|^2<\infty\). The function
+\(\tau\) in \eqref{eq:tau} is even, convex and positively homogeneous, with positive minimum on the
+unit circle. It is the support function of the compact convex body \(\mathcal W\), equivalently the
+sum of the segments \([-p,p]\) scaled by \(w_p/(4A_*)\). This sum converges in Hausdorff distance by
+the first moment bound.
+
+Write \(P_\tau(D)=\int_{\partial^*D}\tau(\nu_D)\dd\mathcal H^1\) for a set of finite perimeter, with
+\(\nu_D\) its exterior unit normal on the reduced boundary. We use the planar Wulff
+inequality~\cite[\S1.1]{Neu},
+\begin{equation}\label{eq:wulff}
+          P_\tau(D)\ge 2\sqrt{|\mathcal W|\,|D|},
+          \qquad P_\tau(\mathcal W)=2|\mathcal W| .
+\end{equation}
+
+For \(S\subset L_*\) finite, let \(M_p(S)=\#\{z\in S:z+p\notin S\}\). Comparing every row with the
+whole lattice gives
+\begin{equation}\label{eq:broken}
+                    \gap(S)=\frac12\sum_p w_p M_p(S).
+\end{equation}
+The factor \(1/2\) comes from our unordered pair convention.
+
+\begin{lemma}\label{lem:latlower}
+For every sequence \(S_N\subset L_*\) of cardinality \(N\),
+\[
+            \liminf_{N\to\infty}\frac{\gap(S_N)}{\sqrt N}
+                    \ge 2\sqrt{A_*|\mathcal W|}.
+\]
+\end{lemma}
+\begin{proof}
+It suffices to work along a subsequence where \(h\gap(S_N)\) is bounded, with \(h=N^{-1/2}\). For
+the half-open fundamental parallelogram \(P\) generated by \(a_*e_1,a_*e_2\), put
+\(D_h=h(S_N+P)\) and \(\chi_h=\one_{D_h}\). Then \(|D_h|=A_*\), and
+\begin{equation}\label{eq:diff}
+ h\gap(S_N)=\frac{1}{4A_*}\sum_p w_p
+ \frac{\|\chi_h(\,\cdot+hp)-\chi_h\|_{L^1}}{h}.
+\end{equation}
+Indeed, \(M_p=M_{-p}\), and the symmetric difference contains \(2M_p\) cells up to null sets.
+Counting exposed edges parallel to the two cell sides yields
+\[
+ \Per(D_h)\le h a_*\sum_{p\in\{\pm a_*e_1,\pm a_*e_2\}} M_p(S_N)
+             \le C h\gap(S_N).
+\]
+
+Take a nonnegative smooth mollifier of integral one, supported in the unit disk, and smooth
+\(\chi_h\) at length \(\ell=h^{1/3}\) to obtain \(u_h\). Then \(0\le u_h\le1\),
+\[
+ \|u_h-\chi_h\|_{L^1}\le C\ell\Per(D_h),\qquad
+ \|\nabla^2 u_h\|_{L^1}\le C A_*\ell^{-2}.
+\]
+The first estimate follows from the translation bound for functions of bounded variation, the second
+by differentiating the mollifier. Taylor's formula in direction \(p\) and contraction under
+convolution give
+\[
+ \|p\cdot\nabla u_h\|_{L^1}
+ \le \frac{\|\chi_h(\,\cdot+hp)-\chi_h\|_{L^1}}h
+       +C A_* h|p|^2\ell^{-2}.
+\]
+Sum using \eqref{eq:diff} and the finite second moment. By coarea and \eqref{eq:wulff},
+\[
+ \begin{split}
+ h\gap(S_N)+O(h\ell^{-2})
+ &\ge\int_{\RR^2}\tau(\nabla u_h)\dd x
+   =\int_0^1 P_\tau(\{u_h>s\})\dd s\\
+ &\ge 2\sqrt{|\mathcal W|/A_*}\int_{D_h}u_h\dd x .
+ \end{split}
+\]
+In the last step we used \(\sqrt{|B|}\ge |B\cap D_h|/\sqrt{A_*}\). The last integral tends to
+\(A_*\), and \(h\ell^{-2}\to0\). No tightness of the lattice sets is needed.
+\end{proof}
+
+\subsection{A trial set with exactly \(N\) sites}
+Put \(D=\sqrt{A_*/|\mathcal W|}\,\mathcal W\), so \(|D|=A_*\). The gauge of \(D\) is
+\(j_D(x)=\inf\{t>0:x\in tD\}\). Order the lattice sites by increasing \(j_D\), resolving ties by
+increasing \(\xi\cdot x\), where \(\xi\cdot p\ne0\) for every nonzero lattice vector. Let \(S_N\)
+consist of the first \(N\) sites and \(t_N\) be the gauge value of the last selected site. Thus
+\begin{equation}\label{eq:fill}
+       L_*\cap \operatorname{int}(t_N D)\subseteq S_N\subseteq L_*\cap t_N D .
+\end{equation}
+On the boundary we keep precisely the sites in a half-plane. The boundary strip count for a convex
+body gives \(N=t_N^2+O(t_N+1)\) and \(t_N/\sqrt N\to1\). Each lattice line meets \(S_N\) in a
+consecutive string of sites, possibly empty. Indeed a line meeting the interior has only its chord
+endpoints in doubt, while on a supporting line the tie rule cuts out an interval.
+
+\begin{lemma}\label{lem:latupper}
+For this choice of \(S_N\), \(\gap(S_N)/\sqrt N\to 2\sqrt{A_*|\mathcal W|}\).
+\end{lemma}
+\begin{proof}
+Fix \(p=ku\), with \(u\) a primitive vector of \(L_*\) and \(k\ge1\) an integer. Parallel lattice
+lines in direction \(u\) have spacing \(A_*/|u|\), by completing \(u\) to a lattice basis. A string
+of \(m\) sites on one such line contributes \(\min(k,m)\) to \(M_p\). Let \(d_p\) be the length of
+the projection of \(D\) onto the line orthogonal to \(p\). Then
+\[
+ M_p(S_N)\le k(t_N d_p |u|/A_*+1),\qquad
+ \lim_{N\to\infty}\frac{M_p(S_N)}{t_N}
+ =\frac{|p|d_p}{A_*}
+ =\frac1{2A_*}\int_{\partial D}|p\cdot\nu_D|\dd\mathcal H^1.
+\]
+For the lower limit first omit strips of width \(\eps\) at the ends of the projected interval of
+\(D\). On the remaining compact interval the chord lengths have a positive lower bound, so after
+dilation every such line contributes \(k\) for large \(N\). Let \(\eps\) decrease to zero. The last
+identity follows by projecting the two sides of the convex boundary. Since \(k\le |p|/a_*\), the
+upper estimate gives a summable majorant \(Cw_p|p|\) in \eqref{eq:broken} after division by \(t_N\).
+The limit is \(P_\tau(D)\), which has the claimed value by \eqref{eq:wulff}.
+\end{proof}
+
+\subsection{Bulk stationarity and surface instability}
+The contribution from the horizontal vectors \(\pm a_*e_1\) to the segment sum for \(\mathcal W\)
+guarantees a horizontal top face of positive length. Indeed, adding a horizontal segment to any
+compact convex set adds the segment to its top supporting face. We exploit this face of \(D\).
+Figure~\ref{fig:facet} illustrates the row count and the displacement used below.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>=Stealth]
+ \begin{scope}[x=.62cm,y=.62cm]
+  \foreach \j/\lo/\hi in {0/1/5,1/0/5,2/0/6,3/0/5,4/1/5}{
+    \pgfmathsetmacro{\shiftx}{0.5*mod(\j,2)}
+    \pgfmathsetmacro{\posy}{.8660254*\j}
+    \draw[line!55,line width=.42pt] (-.65,\posy) -- (7.05,\posy);
+    \foreach \i in {\lo,...,\hi}{
+      \ifnum\i>\numexpr\hi-2\relax
+       \fill[rust] (\i+\shiftx,\posy) circle[radius=1.95pt];
+      \else
+       \fill[sea] (\i+\shiftx,\posy) circle[radius=1.65pt];
+      \fi
+    }
+  }
+  \draw[->,ink,thick] (2,4.02)--(4,4.02) node[midway,above] {\(p=2u\)};
+  \node[below,text=ink] at (3.15,-.35) {Missing bonds along a row};
+ \end{scope}
+ \begin{scope}[shift={(7.3,0)},x=.62cm,y=.62cm]
+   \foreach \j in {0,1,2,3,4}{
+     \pgfmathsetmacro{\shiftx}{0.5*mod(\j,2)}
+     \pgfmathsetmacro{\imax}{6-mod(\j,2)}
+     \pgfmathsetmacro{\posy}{.8660254*\j}
+     \draw[line!55,line width=.42pt] (-.5,\posy)--(6.5,\posy);
+     \foreach \i in {0,...,\imax}{
+       \fill[sea] (\i+\shiftx,\posy) circle[radius=1.65pt];
+     }
+   }
+   \foreach \i in {1,...,5}{
+     \fill[rust] (\i,3.4641) circle[radius=1.95pt];
+     \draw[->,rust,thick] (\i,3.64)--(\i,4.46);
+   }
+   \draw[<->,ink,thin] (6.94,2.598)--(6.94,3.4641)
+      node[midway,right,inner sep=1.5pt]{\(d_\perp\)};
+   \node[below,text=ink] at (3,-.35) {Outward motion at a facet};
+ \end{scope}
+\end{tikzpicture}
+\caption{Left, the last two sites of each string lose their forward bond of vector \(2u\). Right, a
+displacement of an upper row. The spacing derivative cancels the first row in \eqref{eq:force},
+leaving the contribution of the deeper rows.}\label{fig:facet}
+\end{figure}
+
+\begin{lemma}[Half-lattice instability]\label{lem:half-lattice}
+Let \(n=(0,1)\) be the outward unit normal to the horizontal boundary of the half-lattice
+\(\{p\in L_*:p\cdot n\le0\}\), and let \(d_\perp=a_*b\). The outward derivative of the interaction
+energy of its boundary particle at the origin, with all other sites fixed, is strictly negative.
+More precisely,
+\[
+ F=\sum_{p\cdot n>0}V'(|p|)\frac{p\cdot n}{|p|}<0.
+\]
+\end{lemma}
+\begin{proof}
+Let \(n=(0,1)\) and \(d_\perp=a_* b\) be the row spacing. In the half-lattice \(\{p\in L_*:p\cdot
+n\le0\}\), the derivative of the energy with respect to moving the origin in direction \(n\) is the
+absolutely convergent sum
+\[
+       F=\sum_{p\cdot n>0} V'(|p|)\frac{p\cdot n}{|p|}.
+\]
+Here the vectors point from the other sites to the origin. Stationarity of the spacing gives
+\(\sum_p |p|V'(|p|)=2a_*e'(a_*)=0\). Sixfold symmetry makes the matrix \(\sum_p V'(|p|)p\otimes
+p/|p|\) a scalar multiple of the identity. Its trace vanishes, so
+\[
+       \sum_{p\cdot n>0}V'(|p|)\frac{(p\cdot n)^2}{|p|}=0 .
+\]
+Subtract this identity divided by \(d_\perp\) from the derivative. We get
+\begin{equation}\label{eq:force}
+ F=\sum_{p\cdot n>0}\left(1-\frac{p\cdot n}{d_\perp}\right)
+             V'(|p|)\frac{p\cdot n}{|p|}<0 .
+\end{equation}
+The first row cancels. All higher rows give strictly negative contributions because \(p\cdot n\) is
+an integer multiple of \(d_\perp\) and \(2d_\perp>1\).
+\end{proof}
+Thus the zero-pressure condition of the bulk lattice does not make its truncated boundary
+stationary. We next turn this local instability into a surface-order energy gain.
+
+Keep the normal \(n\) and the force \(F\) from Lemma~\ref{lem:half-lattice}. For any fixed radius \(R>0\) and large \(N\), at least \(c\sqrt N\) sites on the upper edge of
+\(S_N\) have exactly the half-lattice environment out to \(R\). To see this, take a closed
+subsegment of positive length in the relative interior of the top face of \(D\). A rectangle of
+positive depth immediately below that segment is interior except at its top. After dilation the
+highest lattice row strictly below the face is full across the rectangle. If a row lies on the face,
+the tie rule fills an initial or terminal interval on that row. Thus the top occupied row can change
+height at most once over the segment. Discard horizontal distances \(R+2a_*\) from both ends and
+from any change in height. The surviving intervals have total length bounded below by a positive
+multiple of \(t_N\), proving the assertion.
+
+Choose \(R\) such that \(\sum_{|p|>R}|V'(|p|)|<|F|/2\). On the set \(J_N\) of these sites each
+outward derivative is at most \(F/2<0\). Move all of them simultaneously by \(sn\), leaving the
+others fixed, and call the resulting configuration \(S_N(s)\). For \(0\le s\le a_*/4\),
+\[
+ \left|\frac{\mathrm d^2}{\mathrm d s^2}\efree(S_N(s))\right|\le C\#J_N .
+\]
+Only pairs with one endpoint in \(J_N\) contribute. For an original separation vector \(p\), the
+Hessian norm along the motion is bounded by \(C|p|^{-8}\), summable in two dimensions. Taylor's
+formula at a sufficiently small fixed \(s>0\) yields
+\begin{equation}\label{eq:relax}
+       E_N\le\efree(S_N(s))\le\efree(S_N)-c_1\sqrt N
+\end{equation}
+with \(c_1>0\). Together with Lemmas~\ref{lem:latlower} and~\ref{lem:latupper}, this proves
+\eqref{eq:strict}.
+
+\subsection{How many atoms must leave the lattice?}
+One cannot deduce \eqref{eq:offsite} from the strict gap alone by estimating the energy change
+separately at all \(N\) particles. A small displacement at every site would then cost order \(N\).
+The following comparison charges the displacements only to the missing bonds.
+
+\begin{lemma}\label{lem:clamp}
+Let \(S\) be a finite subset of a rigid copy \(L\) of \(L_*\) and \(S'=\{z+u_z:z\in S\}\), with
+\(\max_z|u_z|\le\eta\le a_*/4\). Then
+\begin{equation}\label{eq:clamp}
+                      \gap(S')\ge(1-C\eta)\gap(S)
+\end{equation}
+with a constant independent of \(S\).
+\end{lemma}
+\begin{proof}
+By a rigid motion take \(L=L_*\). Extend \(u\) by zero to the whole lattice. Its relative energy
+change is nonnegative, that is,
+\[
+ 0\le \efree(S')-\efree(S)
+       +\sum_{z\in S}\sum_{x\in L_*\setminus S}
+          \big(V(|z+u_z-x|)-V(|z-x|)\big).
+\]
+To justify this assertion, repeat the displacement with periods \(mL_*\) for integers \(m\) large
+enough that the sites in \(S\) are inequivalent. \mainref{} gives a nonnegative energy
+change per cell. In a cell chosen to contain \(S\), pairs with one moved and one fixed endpoint are
+counted once when summed from the moved sites. Pairs with both endpoints in \(S\) give the finite
+energy difference displayed above. Contributions involving another copy of \(S\), including the
+corresponding omitted terms of the double sum, tend to zero as \(m\to\infty\). For fixed \(S\) their
+absolute sum is \(O_S(m^{-6})\) by lattice summability.
+
+For \(|p|\ge a_*\) the mean value bound is
+\[
+ \big|V(|p+u|)-V(|p|)\big|\le C\eta |p|^{-7}
+                    \le C'\eta\,(-V(|p|)),\qquad |u|\le\eta .
+\]
+Indeed \(2-a_*^{-6}>0\). By \eqref{eq:broken} the double sum is bounded in absolute value by
+\(C\eta\gap(S)\). The two finite configurations have the same size, which proves the claim.
+\end{proof}
+
+\begin{proof}[Conclusion of the proof of Theorem~\ref{th:relax}]
+Fix \(L\), remove the \(k\) particles of \(Y_N\) farther than \(\eta\) from \(L\), and denote the
+remaining set by \(Y'\). Lemma~\ref{lem:sep} gives uniform separation. Thus the sum of absolute
+interactions at each particle is bounded by a constant, and
+\(\gap(Y')\le\gap(Y_N)+Ck\).
+Take \(\eta<a_*\delta/3\) and \(\eta\le a_*/4\). Projection onto nearest sites is injective on
+\(Y'\). Applying Lemma~\ref{lem:clamp} to those sites gives, for \(k<N\) and \(C\eta<1\),
+\[
+      \gap(Y_N)+Ck\ge(1-C\eta)\big(E_{N-k}^{\rm lat}+K(N-k)\big).
+\]
+By \eqref{eq:strict} choose \(\eta>0\) small enough that \((1-C\eta)2\sqrt{A_*|\mathcal W|}\) is
+strictly larger than the free limsup there. If \eqref{eq:offsite} failed, we could take a
+subsequence of minimizers and lattice placements with \(k=o(\sqrt N)\). Division by \(\sqrt N\)
+would contradict that strict inequality.
+\end{proof}
+
+% ----------------------------------------------------------------------
+\section{Construction of the comparison functions}\label{s:split}
+\subsection{Overview of the construction}
+We prove Theorem~\ref{th:kernels} by a common construction for the signed and repulsive targets.
+The proof has four steps.
+\begin{enumerate}[label=\textup{(\arabic*)}]
+\item \emph{Gaussian splitting.} The low-parameter part of the Laplace integral retains the full
+algebraic tail of the potential. The remaining primal and dual targets decay exponentially.
+\item \emph{Finite double interpolation.} We choose trigonometric columns vanishing to second order
+at the residue-class nodes and solve a finite system for the values and first derivatives at the
+initial nodes. A fixed periodic factor supplies a sign margin at distant nodes.
+\item \emph{Exact infinite interpolation.} The remaining contact equations are solved in \(\ell^1\).
+Bounds on the interactions between finite and tail columns yield a contraction constant
+\(\theta<2.4\cdot10^{-8}\) and derivative estimates for the correction.
+\item \emph{Global signs.} Exact double contact is combined with local convexity, strict finite
+interval margins, and the periodic factor at infinity. Poisson summation and its scale derivative
+identify the two zero modes, so no additional interpolation at zero is needed.
+\end{enumerate}
+The two damping rates \(h<H\) distinguish the slowly decaying periodic contribution from the fast
+finite interpolation columns. Their difference is used to control the repeated direct terms;
+\(\alpha\) fixes the strength of the periodic contribution in the far-range sign argument. The
+specific rational choices below are part of the certificate, not claimed to be optimal. The
+conditions on these choices are made explicit in Sections~\ref{s:spectrum} and~\ref{s:positivity}.
+
+\subsection{A common Gaussian representation}
+ Use either pair \((\beta,\gamma)\) in \eqref{eq:targets}
+and let \(\calF\) denote the planar radial Fourier transform. Primes denote derivatives in \(s\).
+Set
+\[
+ k=\pi/b,\qquad h=17\pi/50,\qquad H=29\pi/50,\qquad
+ \Delta=H-h,\qquad \alpha=3/20 .
+\]
+The two-dimensional Gaussian integral, continued to \(\Re t>0\), gives
+\(\calF(e^{-ts})=(k/t)e^{-k^2s/t}\). The fixed point of the parameter involution \(t\mapsto k^2/t\)
+is \(k\). For \(s>0\) write
+\begin{equation}\label{eq:gaussian}
+ W(s)=\int_0^\infty\omega(t)e^{-ts}\dd t,\qquad
+ \omega(t)=\beta t^5/120-\gamma t^2.
+\end{equation}
+Keep the low-parameter part intact and split the remaining comparison into two targets,
+\begin{align}
+ L_0(s)&=\int_0^k\omega(t)e^{-ts}\dd t,\nonumber\\
+ B_1(s)&=e^{hs}\int_k^\infty\omega(t)e^{-ts}\dd t,\qquad
+ B_2(s)=-e^{hs}\calF L_0(s).\label{eq:B}
+\end{align}
+As \(\int_0^k|\omega(t)|t^{-1}\dd t<\infty\), the transform passes through the low-parameter
+integral. Substituting \(t=ku\) in the high part and \(t=k/u\) in the transformed low part yields
+\begin{equation}\label{eq:density}
+\begin{aligned}
+ B_i(s)&=\int_1^\infty p_i(u)e^{-(ku-h)s}\dd u,\\
+ p_1(u)&=a_6u^5-a_3u^2,\qquad p_2(u)=a_3u^{-3}-a_6u^{-6},\\
+ a_6&=\beta k^6/120,\qquad a_3=\gamma k^3 .
+\end{aligned}
+\end{equation}
+For \(\LL\), \(qk^3<120\) by \ct{1} and \(k<4\), so \(L_0<0\) and \(p_2>0\). In particular \(B_2'\)
+is increasing on the positive half-line. For \(\PP\), \(0<L_0\le k^6/720<6\) and \(p_2<0\). For both
+targets \(B_2\) has a finite right derivative at zero. Both \(B_i\) decay exponentially at infinity.
+The entire algebraic tail of \(W\) stays in \(L_0\).
+
+\subsection{Double contact}
+Seek real radial Schwartz functions \(U_1,U_2\) and set
+\begin{equation}\label{eq:J}
+ F_i=U_i+\calF U_{3-i},\qquad J_i(s)=e^{hs}F_i(s),\qquad g=L_0+F_1.
+\end{equation}
+Since \(\calF^2\) is the identity on even functions, \(\calF F_1=F_2\). The two desired signs become
+\begin{equation}\label{eq:D}
+ D_1=B_1-J_1=e^{hs}(W-g)\ge0,\qquad
+ D_2=J_2-B_2=e^{hs}\widehat g\ge0 .
+\end{equation}
+We impose, for both \(i=1,2\), the equations
+\begin{equation}\label{eq:double}
+ J_i(n)=B_i(n),\qquad J_i'(n)=B_i'(n)
+ \qquad(n\in\calN).
+\end{equation}
+The values at zero will follow from these equations and differentiation of a lattice sum with
+respect to scale. They need no additional interpolation variables.
+
+\subsection{Fast and slow columns}
+Write \(d=\pi/18\), \(\kappa=d/2\), and split the positive nodes into
+\[
+ F=I\setminus\{0\},\qquad T=\{36m+a:m\ge1,\ a\in I\}.
+\]
+Here \(F\) is a set of indices, distinct from the functions \(F_i\). Define
+\begin{equation}\label{eq:P}
+ P(s)=\prod_{a\in I}(2-2\cos d(s-a)),\qquad
+ P(n+z)=Q_n z^2(1+\eta_n z+O(z^2)).
+\end{equation}
+The zeros of \(P\) are exactly \(I+36\ZZ\). All are double, \(Q_n>0\), and \(Q_n,\eta_n\) depend
+only on \(n\bmod36\). For \(a\in I\), \(n\in T\), define, by continuous extension through removable
+singularities,
+\begin{equation}\label{eq:columns}
+\begin{aligned}
+ A_a(s)&=\kappa^2P(s)\csc^2(\kappa(s-a)),&
+ C_a(s)&=\kappa P(s)\cot(\kappa(s-a)),\\
+ A_n^*(s)&=P(s)/(s-n)^2,& C_n^*(s)&=P(s)/(s-n).
+\end{aligned}
+\end{equation}
+We adapt the interpolation family of~\cite[\S3, (9)]{Atomic} by taking
+\begin{equation}\label{eq:ansatz}
+\begin{aligned}
+ U_i(s)={}&e^{-Hs}\left[10A_0(s)+\sum_{a\in F}
+ \big(c_{ia} A_a(s)+d_{ia} C_a(s)\big)\right]\\
+ &+e^{-hs}\left[(-1)^i\alpha P(s)+\sum_{n\in T}
+ \big(c_{in} A_n^*(s)+d_{in} C_n^*(s)\big)\right],\qquad i=1,2 .
+\end{aligned}
+\end{equation}
+The finite variables form \(u\in\RR^{56}\). The tail variables form \(w\in\ell^1(\{1,2\}\times
+T;\RR^2)\). Throughout, \(\norm{\cdot}\) sums absolute values of all real coordinates. For matrices
+it is the induced maximum absolute column sum. The choice of \(10A_0\) on each side fixes both
+origin columns. There is no \(C_0\) term. Section~\ref{s:spectrum} justifies convergence.
+
+\subsection{Diagonal and repeated contributions}
+For a scalar function \(f\) take the normalized value and derivative
+\begin{equation}\label{eq:jet}
+ \calJ_{n,v}f=\frac{e^{(v-h)n}}{Q_n}
+ \begin{pmatrix} f(n)\\ f'(n)-(\eta_n+h-v)f(n)\end{pmatrix},
+ \qquad v=\begin{cases}H&n\in F,\\h&n\in T.\end{cases}
+\end{equation}
+At their own node both types of columns have expansions \(A=Q_n(1+\eta_n z+O(z^2))\) and
+\(C=Q_n(z+O(z^2))\). Thus \(e^{(h-v)s}(cA+d'C)\) gives \((c,d')\). A starred pair gives zero value
+and derivative at every other node. A fast pair repeats at congruent tail nodes with contribution
+\begin{equation}\label{eq:repeat}
+ e^{-\Delta n}(c,d'-\Delta c),\qquad
+ R_*:=\frac{1+\Delta}{e^{36\Delta}-1}.
+\end{equation}
+The column sum of these direct repetitions is at most \(R_*\), since they start no earlier than
+\(36\) and recur every \(36\). The direct slow terms \(\pm\alpha P\) give zero value and derivative
+at all nodes. Their signs supply \(+\alpha P\) in both differences in \eqref{eq:D}, which will
+control the intervals far from the origin.
+
+% ----------------------------------------------------------------------
+\section{The infinite interpolation problem}\label{s:spectrum}
+\subsection{Continuous spectra of the tail columns}
+Here \(t\) is an angular frequency in the scalar variable \(s\), distinct from the planar dual
+variable \(\xi\). For \(n\equiv a\bmod36\) write \(z=s-n\) and define
+\begin{equation}\label{eq:La}
+ L_a(z)=\prod_{r\in I\setminus\{a\}}(2-2\cos d(z+a-r))
+       =\sum_{j=-14}^{14} b_{aj}e^{\ii jdz}.
+\end{equation}
+Take other coefficients to be zero. Then \(P(n+z)=(2-2\cos dz)L_a(z)\), \(A_a(n+z)=d^2L_a(z)\) and
+\(C_a(n+z)=d\sin(dz)L_a(z)\). Every fast column has degree at most \(15\).
+
+\begin{lemma}[Spectral densities]\label{lem:spec}
+For \(n\in T\), each starred column has the form
+\(\int_{-15d}^{15d}\mu(t)e^{\ii t(s-n)}\dd t\).
+On \(jd<t<(j+1)d\), \(0\le j<15\), put \(\tau=t/d-j\). The densities are
+\begin{equation}\label{eq:spline}
+ \mu_A(t)=d\big((1-\tau)b_{aj}+\tau b_{a,j+1}\big),\qquad
+ \mu_C(t)=\ii(b_{a,j+1}-b_{aj}).
+\end{equation}
+At negative frequencies take the conjugate reflection. Including the reflected band, the respective
+total variations are at most
+\begin{equation}\label{eq:mass}
+ d^2(|b_{aj}|+|b_{a,j+1}|),\qquad 2d|b_{a,j+1}-b_{aj}|.
+\end{equation}
+\end{lemma}
+\begin{proof}
+Direct integration and one integration by parts give
+\[
+ \frac{2-2\cos dz}{z^2}=\int_{-d}^d(d-|t|)e^{\ii tz}\dd t,\quad
+ \frac{2-2\cos dz}{z}=-\ii\int_{-d}^d\sgn(t)e^{\ii tz}\dd t .
+\]
+The tent function is continuous and vanishes at the endpoints, so the integration by parts creates
+no atoms. Multiplication by \eqref{eq:La} shifts these densities. Only two translates contribute on
+each open band. This gives \eqref{eq:spline}. Integrating the affine majorant of the first modulus
+and the constant second modulus gives \eqref{eq:mass}.
+\end{proof}
+
+\subsection{Convergence and transformation}
+In the basis \(e^{\ii ts}\) the density gains a phase \(e^{-\ii nt}\) of modulus one. Thus the mass
+bounds depend only on the residue class. For \(w\in\ell^1\) the tail measures converge absolutely in
+total variation. Their support is in \([-15d,15d]\), so the \(j\)-th derivative in \(s\) is bounded
+by \((15d)^j\) times the total variation. After multiplication by \(e^{-hs}\) and substitution
+\(s=b|x|^2\), every spatial derivative is controlled by a polynomial times a fixed Gaussian. The
+series converges absolutely in each Schwartz seminorm, justifying termwise transformations,
+derivatives and evaluations.
+See Figure~\ref{fig:tent} for the two scalar densities before translation.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1.68cm,y=.91cm,>=Stealth,font=\small]
+ \begin{scope}
+  \fill[tint] (-1,0)--(0,1.24)--(1,0)--cycle;
+  \draw[->,slate,thin] (-1.42,0)--(1.42,0) node[right] {$t$};
+  \draw[->,slate,thin] (0,-.3)--(0,1.66);
+  \draw[sea,very thick] (-1.3,0)--(-1,0)--(0,1.24)--(1,0)--(1.3,0);
+  \node[left,text=sea] at (-.1,1.31) {$d$};
+  \foreach \pos/\lbl in {-1/-d,0/0,1/d}
+      \node[below] at (\pos,-.03){$\lbl$};
+  \node[above,text=ink] at (0,1.89) {$(d-|t|)_+$};
+ \end{scope}
+ \begin{scope}[shift={(4.0,.53)}]
+  \fill[tint] (-1,0) rectangle (0,.76) (0,0) rectangle (1,-.76);
+  \draw[->,slate,thin] (-1.42,0)--(1.42,0) node[right] {$t$};
+  \draw[->,slate,thin] (0,-1.10)--(0,1.13);
+  \draw[line,dashed] (-1,0)--(-1,.76) (1,0)--(1,-.76);
+  \draw[sea,very thick] (-1.3,0)--(-1,0) (-1,.76)--(0,.76) (0,-.76)--(1,-.76) (1,0)--(1.3,0);
+  \foreach \coord in {(-1,.76),(0,.76),(0,-.76),(1,-.76)}
+       \draw[sea,fill=white] \coord circle[radius=1.5pt];
+  \node[below] at (-1,-.03) {$-d$};
+  \node[above] at (1,.03) {$d$};
+  \node[below left] at (0,0) {$0$};
+  \node[right,text=sea] at (0,.76) {$1$};
+  \node[left,text=sea] at (0,-.76) {$-1$};
+  \node[above,text=ink] at (0,1.36) {$-\sgn(t)$};
+ \end{scope}
+\end{tikzpicture}\par
+\caption{The density for the double pole and the imaginary part of the density for the simple pole,
+before multiplication by \(L_a\). Their translates meet at the band endpoints.}\label{fig:tent}
+\end{figure}
+\subsection{From a spectral band to a normalized node}\label{s:maps}
+Let \(\zeta=r-\ii t\), \(r=h\) or \(H\). The direct and transformed waves of unit spectral mass in
+\eqref{eq:J} are
+\begin{equation}\label{eq:waves}
+ e^{(h-\zeta)s},\qquad \frac{k}{\zeta}e^{(h-k^2/\zeta)s}.
+\end{equation}
+The normalized pair \eqref{eq:jet} for the second wave is
+\[
+ \frac{k}{\zeta Q_n}e^{(v-k^2/\zeta)n}(1,v-\eta_n-k^2/\zeta).
+\]
+For \(|t|\) in a band \(L=[l,t_+]\), possibly a singleton, define
+\begin{equation}\label{eq:env}
+ X=\frac{k^2}{r^2+l^2},\qquad
+ m_v=\sqrt{v^2+(k^2-2rv)X},\qquad
+ \sigma_v=\frac{rk^2}{r^2+t_+^2}-v .
+\end{equation}
+Since \(k^2>2rv\) and \(|v-k^2/\zeta|^2=v^2+(k^2-2rv)|k/\zeta|^2\), the pair has norm bounded by
+\[
+ T_{r,v}(L,n)=\frac{\sqrt X(1+|\eta_n|+m_v)}{Q_n}e^{-\sigma_v n}.
+\]
+For \(v=h\) we have \(\sigma_h>0\) by \(rk^2>h(r^2+(15d)^2)\) for both choices of \(r\). The sums
+over \(F\) and \(T\) are thus bounded respectively by
+\begin{equation}\label{eq:sums}
+ T_r^F(L)=\sum_{n\in F}T_{r,H}(L,n),\qquad
+ T_r^T(L)=\frac{\sum_{a\in I}T_{r,h}(L,36+a)}{1-e^{-36\sigma_h}} .
+\end{equation}
+Only the second formula uses a geometric series. In fact, when \(r=h\), the largest band has
+\(hk^2/(h^2+(15d)^2)\in(h,H)\), so \(\sigma_H<0\) there. The finite sum allows this growth.
+
+\subsection{Column families and derivative bounds}
+For a family \(\mathcal B\) of nonnegative mass vectors, set
+\([\,\mathcal B,T\,]=\max_{m\in\mathcal B}\sum_L m(L)T(L)\).
+We use three finite families.
+\begin{itemize}
+\item \(\mathcal A\) corresponds to the \(29\) columns \(A_0,A_a,C_a\), \(a\in F\). The family
+\(\mathcal P\) consists of \(P\) alone. For a polynomial \(\sum c_je^{\ii jds}\) use mass
+\(|c_j|+|c_{-j}|\) on \(\{jd\}\), \(1\le j\le15\), and mass \(|c_0|\) at zero.
+\item \(\mathcal S\) consists of the \(30\) vectors in \eqref{eq:mass}, two for each \(a\in I\), on
+the bands \([jd,(j+1)d]\), \(0\le j<15\). The endpoints carry no atoms.
+\end{itemize}
+For \(s\ge x_0\ge0\) the \(j\)-th derivatives of the waves in \eqref{eq:waves} are bounded by
+\begin{equation}\label{eq:deriv}
+ U_{r,j,x_0}(L)=\big((r-h)^2+t_+^2\big)^{j/2} e^{-(r-h)x_0},\qquad
+ V_{r,j,x_0}(L)=\sqrt X\,m_h^j e^{-\sigma_h x_0}.
+\end{equation}
+Take \(0^0=1\). Define \(\mathscr R(\mathcal B,r,j,x_0)=
+\max\{[\mathcal B,U_{r,j,x_0}],[\mathcal B,V_{r,j,x_0}]\}\).
+For a given output side, each input coordinate contributes just one of these two kinds of waves.
+This explains the maximum.
+
+\subsection{Finite input to the interpolation problem}\label{s:finite}
+The proof uses four groups of finite inequalities. All finite decimals in the certificate stand for
+exact rationals. Conditions \ct{1} and \ct{3} are common to the two targets; the matrix in \ct{2}
+is common, while its right-hand side and solution depend on the target. The sign tests \ct{4} are
+stated in Section~\ref{s:positivity}. The roles of the conditions are as follows.
+\begin{center}
+\begin{tabular}{@{}lp{.78\linewidth}@{}}
+\toprule
+Condition & Role in the proof\\
+\midrule
+\ct{1} & Lattice and node data, including the numerical margin in the geometric rigidity lemma.\\
+\ct{2} & Invertibility of the finite interpolation system and bounds on its solution.\\
+\ct{3} & Spectral control of the infinite correction and its derivatives.\\
+\ct{4} & Pointwise signs at the origin, on bounded intervals, and in the far range.\\
+\bottomrule
+\end{tabular}
+\end{center}
+The analytic argument assumes these explicit conditions; Appendix~\ref{s:computer} gives the
+finite verification.
+
+
+\lead{\ct{1}\quad Lattice and node constants}The quantities in \eqref{eq:opt} and \eqref{eq:P}
+satisfy
+\begin{equation}\label{eq:C1}
+\begin{gathered}
+ S_{12}>6,\qquad 1<q<1.1,\qquad Q_a>0.15,\qquad |\eta_a|<3\quad (a\in I),\\
+ qS_6-5-2q\left(\frac23+\frac{8}{15\sqrt3}-\frac{5}{27}\right)>0.08 .
+\end{gathered}
+\end{equation}
+
+\lead{\ct{2}\quad Interpolation matrix}Take \(w=0\) in \eqref{eq:ansatz} and restrict
+\eqref{eq:double} to \(F\). Write \(J_i(u,w)\) for the affine dependence in \eqref{eq:J}. Order the
+rows by side, increasing node, then value before derivative. Order the columns by side and node,
+with \(c\) before \(d\). For a coordinate vector \(\mathbf e_j\), set
+\begin{equation}\label{eq:M}
+ \begin{aligned}
+ M_{(i,n),j}&=\calJ_{n,H}\left[J_i(\mathbf e_j,0)-J_i(0,0)\right],\\
+ f_{(i,n)}&=\calJ_{n,H}\left[B_i-J_i(0,0)\right].
+ \end{aligned}
+\end{equation}
+Each pair \((i,n)\) labels two rows. We require invertibility of this \(56\times56\) matrix and
+\begin{equation}\label{eq:C2}
+ \norm{M^{-1}}<18,\qquad u^0=M^{-1}f,\qquad 20+\norm{u^0}<680.
+\end{equation}
+The \(20\) counts the two fixed fast columns.
+
+\lead{\ct{3}\quad Spectral sums}Use \eqref{eq:repeat}, \eqref{eq:sums} and \eqref{eq:deriv} with the
+mass vectors of Section~\ref{s:spectrum}. Require
+\begin{equation}\label{eq:C3}
+ \begin{aligned}
+ [\mathcal S,T_h^F]&<430,& [\mathcal S,T_h^T]&<2\cdot10^{-10},\\
+ R_*+[\mathcal A,T_H^T]&<3\cdot10^{-12},&
+ [\mathcal P,T_h^T]&<10^{-9}.
+ \end{aligned}
+\end{equation}
+Also require the two middle columns of Table~\ref{tab:response} as strict upper bounds on \(\mathscr
+R\). The last column follows analytically in Subsection~\ref{s:complete}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Bounds per unit coefficient and the resulting total corrections.}\label{tab:response}
+\begin{tabular}{ccrrr}
+\toprule
+\(j\)&\(x_0\)&\(\mathscr R(\mathcal A,H,j,x_0)\)&\(\mathscr R(\mathcal
+S,h,j,x_0)\)&\(\eps_{j,x_0}\)\\
+\midrule
+0&0&110&200&\(0.003\)\\
+1&0&600&1600&\(0.013\)\\
+2&0&3500&16000&\(0.071\)\\
+0&2&20&100&\(0.0005\)\\
+2&21&\(0.001\)&100&\(10^{-6}\)\\
+\bottomrule
+\end{tabular}
+\end{table}
+All four quantities in \eqref{eq:C3} are finite sums or maxima of finite sums. Their use as bounds
+on operators with infinitely many rows or columns is justified below.
+
+\subsection{Solving the infinite equations}\label{s:complete}
+Apply \eqref{eq:jet} to \eqref{eq:double} and move the fixed terms to the right. Splitting the
+output into \(F\) and \(T\) gives
+\begin{equation}\label{eq:block}
+ Mu+Bw=f,\qquad Cu+(\mathrm{Id}+D_T)w=z_0 .
+\end{equation}
+Here \(B\) maps tail columns to finite nodes through the Fourier transform. The map \(C\) from fast
+columns to tail nodes includes both transforms and direct repetitions. The tail transform to tail
+nodes is \(D_T\). The identity comes from the direct starred columns. Each transformed column
+appears only on the opposite side. Thus \eqref{eq:sums} and \ct{3} give the operator bounds
+\[
+ \norm B<430,\qquad \norm C<3\cdot10^{-12},\qquad
+ \norm{D_T}<2\cdot10^{-10}.
+\]
+These column estimates hold first on finitely supported vectors and extend by continuity to
+\(\ell^1\). Absolute convergence in Section~\ref{s:spectrum} identifies the extension with
+evaluation of the series.
+
+Bound the combined norm \(Y_T\) of the normalized pairs of the two \(B_i\) on \(T\). By \ct{1},
+\(3.6<k<4\) and \(h<1.1\), we have \(a_3+a_6<120\). Thus \(|p_1(u)|+|p_2(u)|\le240u^5\) for
+\(u\ge1\). In \eqref{eq:jet} with \(v=h\) the integrand for the second component gains the factor
+\(h-ku-\eta_n\). Since \(1+|\eta_n|+ku\le8u\), the two sides together have norm at each tail node at
+most
+\[
+ 12800\int_1^\infty u^6e^{-(ku-h)n}\dd u
+ \le\frac{12800\,e^{-(k-h)n}}{kn-6}<110e^{-2.5n}.
+\]
+We used \(u^6\le e^{6(u-1)}\) and \(n\ge36\). Summing over all integers \(n\ge36\) and using
+\(e^{2.5}>10\) gives \(Y_T<2\cdot10^{-34}\). The two fixed fast terms contribute at most
+\(20\cdot3\cdot10^{-12}\), and the two fixed slow terms at most \(2\alpha\cdot10^{-9}\). In
+particular \(z_0\in\ell^1\).
+
+Eliminating \(u\) with \ct{2} gives the equation
+\[
+ w=z_0-Cu^0+(CM^{-1}B-D_T)w .
+\]
+Its linear part has norm at most
+\[
+ \theta=2\cdot10^{-10}+3\cdot10^{-12}\cdot18\cdot430<2.4\cdot10^{-8}.
+\]
+The Neumann series gives a unique solution in the stated spaces. For both targets,
+\begin{equation}\label{eq:errors}
+ \begin{aligned}
+ \norm w&\le\frac{2\cdot10^{-34}+680\cdot3\cdot10^{-12}+0.3\cdot10^{-9}}
+ {1-\theta}<2.4\cdot10^{-9},\\
+ \norm{u-u^0}&\le \norm{M^{-1}}\norm B\norm w<2\cdot10^{-5}.
+ \end{aligned}
+\end{equation}
+This proves exact double contact. Multiply the middle columns of Table~\ref{tab:response} by
+\(2\cdot10^{-5}\) and \(2.4\cdot10^{-9}\), respectively, and add. Each sum is less than the last
+column. Hence
+\begin{equation}\label{eq:differr}
+ \sup_{s\ge x_0}|(J_i-J_i^0)^{(j)}(s)|<\eps_{j,x_0}.
+\end{equation}
+
+\subsection{The two zero modes}
+The kernel \(g=L_0+F_1\) need not be Schwartz. Since \(\omega(t)=O(t^2)\) near zero, \(L_0(s)\) and
+\(sL_0'(s)\) are \(O(s^{-3})\) at infinity. The transform of \(L_0\) is continuous at zero, and
+\eqref{eq:density} gives exponential decay at infinity for it and its scale derivative. The
+periodization argument of \eqref{eq:psd}, prior to any sign conclusion, therefore gives
+\begin{equation}\label{eq:poisson}
+ \sum_{a\in A}g(\lambda a)=
+ \lambda^{-2}\sum_{\xi\in A^*}\widehat g(\xi/\lambda),\qquad \lambda>0.
+\end{equation}
+Off the origin both series and their scale derivatives converge absolutely and uniformly for
+\(\lambda\) near one. Treat the origin terms separately. At \(\lambda=1\), double contact identifies
+the scale derivative of the left side with that of \(\beta S_{12}\lambda^{-12}-2\gamma
+S_6\lambda^{-6}\). All nonzero dual terms have zero value and first derivative. Thus
+\[
+ -2\widehat g(0)=-12\beta S_{12}+12\gamma S_6,\qquad
+ g(0)=\widehat g(0)-\beta S_{12}+2\gamma S_6 .
+\]
+The second identity follows by evaluating \eqref{eq:poisson} itself. This proves \eqref{eq:origin}.
+
+% ----------------------------------------------------------------------
+\section{Certified positivity}\label{s:positivity}
+The construction now has exact contact at all prescribed nodes. It remains to show that the
+primal defect and the Fourier transform have the required signs. We state the remaining finite
+condition, then show how it implies the signs on the entire positive half-line. The numerical
+bounds in Appendix~\ref{s:computer} concern the finite approximations; the analytic error estimate
+\eqref{eq:differr} transfers them to the exact functions.
+
+\subsection{Finite tests for signs}\label{s:signtests}
+Let \(J_i^0=J_i(u^0,0)\) and \(D_i^0=(-1)^{i+1}(B_i-J_i^0)\). By \eqref{eq:waves}, \(J_i^0=\sum_\nu
+c_\nu e^{\lambda_\nu s}\). Combine the fast coefficients at each signed frequency on a given side
+before forming the waves. Keep the two damping rates and the direct and transformed waves separate.
+Put
+\[
+ \mathscr A_j(J,x)=\sum_\nu |c_\nu|\,|\lambda_\nu|^j e^{x\Re\lambda_\nu},
+ \quad \mathscr B_{i,j}(x)=\int_1^\infty\bar p_i(u)(ku)^j e^{-(ku-h)x}\dd u,
+\]
+where \(\bar p_1=a_6u^5+a_3u^2\), \(\bar p_2=a_3u^{-3}+a_6u^{-6}\). These bound the absolute
+\(j\)-th derivatives of \(J,B_i\) on \(s\ge x>0\). For \(\mathscr A_j\) we may take \(x=0\) since
+\(\Re\lambda_\nu\le0\). Write \(J_{i,\mathrm r}^0=J_i^0-(-1)^i\alpha P\), deleting precisely the
+direct slow waves.
+
+Set \(\ell=1/16\). On \([x,x+\ell]\), with an upper bound \(M_8\) on \(|f^{(8)}|\), define
+\begin{equation}\label{eq:bern}
+ \mathscr L(f,x)=\min_{0\le j\le7}\left\{
+ \sum_{v=0}^j\frac{\ell^v f^{(v)}(x)}{v!}
+ \frac{\binom jv}{\binom7v}\right\}-\frac{\ell^8 M_8}{8!}.
+\end{equation}
+For \(f=(D_i^0)^{(r)}\), take \(M_8=\mathscr A_{r+8}(J_i^0,x)+\mathscr B_{i,r+8}(x)\). For
+\(f=-J_1^0\) and \(f=(J_2^0)'\), take \(\mathscr A_8(J_1^0,x)\) and \(\mathscr A_9(J_2^0,x)\),
+respectively.
+
+\lead{\ct{4}\quad Sign tests}For each target require the following comparisons.
+\begin{enumerate}[label=(\roman*),leftmargin=2.3em]
+\item \(W(1/4)>4000\) and \(\mathscr L(-J_1^0,m\ell)>-30\) for \(m=0,1,2,3\). In addition,
+\[
+ \begin{array}{l}
+ \LL:\quad \mathscr L((J_2^0)',0)>-55,\quad B_2'(\ell)<-70,\\[2pt]
+ \PP:\quad \mathscr L((J_2^0)',0)>-80 .
+ \end{array}
+\]
+\item Use \(x=m/16\) for integers \(4\le m<336\) on side \(1\), \(1\le m<336\) on side \(2\). If
+\([x,x+\ell]\subset[n-1/8,n+1/8]\) for some \(n\in F\), require \(\mathscr L((D_i^0)'',x)>0.14\). On
+every other interval require \(\mathscr L(D_i^0,x)>0.06\) for \(x<2\) and \(>0.002\) for \(x\ge2\).
+\item \(\mathscr A_2(J_{i,\mathrm r}^0,21)+\mathscr B_{i,2}(21)<0.0015\) for \(i=1,2\).
+\item \(4P((a+c)/2)/(c-a)^2>0.05\) for consecutive entries \(a,c\) of the sorted list
+\(I\cup\{36\}\).
+\end{enumerate}
+
+\begin{lemma}[Bernstein bound]\label{lem:bern}
+For \(f\in C^8([x,x+\ell])\) with \(|f^{(8)}|\le M_8\) on this interval, \(f(s)\ge\mathscr L(f,x)\)
+for every \(s\) in it.
+\end{lemma}
+\begin{proof}
+Expand \(f(x+\ell t)\) through order seven at \(t=0\), using the identity
+\[
+ t^v=\sum_{j=v}^7\frac{\binom jv}{\binom7v}\binom7j t^j(1-t)^{7-j}.
+\]
+The Bernstein basis is nonnegative and sums to one on \([0,1]\). The polynomial is bounded below by
+its smallest coefficient in that basis. Subtract the Taylor remainder bound to obtain
+\eqref{eq:bern}.
+\end{proof}
+
+\subsection{Signs on both half-lines}
+\lead{Near zero}On \(0<s\le1/4\) both potentials are decreasing and \(L_0<6\). Hence \(B_1>4000-6\),
+whereas \(J_1<30+0.003\) by \ct{4}(i), Lemma~\ref{lem:bern} and \eqref{eq:differr}. On
+\(0<s\le\ell\) for \(\LL\), monotonicity of \(B_2'\) gives \(D_2'>(-55-0.013)-(-70)>0\) and
+\(D_2(0)=0\). For \(\PP\), \(B_2(0)=-k^6/600>-7\). Thus \(J_2(0)=6S_{12}+B_2(0)>29\) and
+\(J_2'>-80-0.013\) throughout this interval. In particular \(J_2>0>B_2\).
+
+\lead{Middle range}The grid aligns with \(2\) and \(n\pm1/8\). On the parts of the node
+neighborhoods covered by the grid up to \(21\), \ct{4}(ii) and \eqref{eq:differr} give
+\(D_i''>0.14-0.071=0.069\). Exact contact gives \(D_i(s)\ge0.0345(s-n)^2\) there. Elsewhere on the
+grid \(D_i>0.06-0.003\) below \(2\), and \(D_i>0.002-0.0005\) above it. The two grids cover from
+\(1/4\) and \(1/16\), respectively, to \(21\).
+
+\lead{Far range}On \(s\ge21\) put \(D_i=\alpha P+R_i\). By \ct{4}(iii) and \eqref{eq:differr},
+\(|R_i''|<0.0015+10^{-6}<0.002\). A nearest node \(n\) is at least \(21\). Since
+\(R_i(n)=R_i'(n)=0\), we have \(|R_i(s)|\le0.001(s-n)^2\). On each half-gap adjacent to \(n\),
+\(\log(P(s)/(s-n)^2)\) is concave. The factor at \(n\) contributes
+\[
+ -2\kappa^2\csc^2(\kappa(s-n))+2/(s-n)^2\le0
+\]
+to its second derivative. All other factors contribute negatively. The limit of the ratio at the
+node is \(Q_n>0.15\), and the midpoint ratio exceeds \(0.05\) by periodicity and \ct{4}(iv). Thus
+\(D_i(s)\ge(0.15\cdot0.05-0.001)(s-n)^2\).
+
+\begin{prop}[Analytic conclusion]\label{pr:analytic}
+If \allct\ hold for the two targets, then the sharp Fourier comparisons of
+Theorem~\ref{th:kernels} hold.
+\end{prop}
+\begin{proof}
+The three ranges give \eqref{eq:comp} with the exact contact set. Equation~\eqref{eq:origin} was
+derived above. The middle-range estimate gives \eqref{eq:quadratic} with \(c_0=0.0345 e^{-9h/8}\).
+
+\end{proof}
+
+% ----------------------------------------------------------------------
+\section{Further questions}\label{s:questions}
+\subsection{A two-grain example}
+Fix \(R_1,R_2\in\SO\) with \(R_1\La\ne R_2\La\), and consider
+\begin{equation}\label{eq:twograin}
+ X=(a_*R_1\La\cap\{x_1\le-1\})\ \cup\
+   (a_*R_2\La\cap\{x_1\ge1\}).
+\end{equation}
+For \(Y_L=X\cap B_L\), the lattice boundary estimates give
+\(n_L=\#Y_L=\rho_*\pi L^2+O(L)\). Within each part the energy equals its population times \(e_*\),
+up to \(O(L)\). All cross interactions are negative, so \eqref{eq:gap} implies
+\[
+   0\le\gap(Y_L)\le CL,\qquad \frac{\efree(Y_L)}{n_L}\longrightarrow e_* .
+\]
+For each fixed observation radius, all but \(O(L)\) centers see their own complete lattice within
+that radius. The two populations have asymptotic proportions \(1/2\). Hence, as probability measures
+on the space of point measures,
+\[
+ \frac1{n_L}\sum_{y\in Y_L}\delta_{\nu_{Y_L,y}^{a_*}}
+ \ \rightharpoonup\ \tfrac12\delta_{\nu_{R_1}}+\tfrac12\delta_{\nu_{R_2}} .
+\]
+Indeed, for any bounded continuous test on that space, finitely many compactly supported local tests
+suffice to control it to any prescribed accuracy near the two lattice measures.
+
+This example attains the disk average and has surface-order excess in finite sections. We make no
+claim that those sections minimize the free energy. 
+\subsection{Global orientational rigidity}\label{s:orientation}
+For a bounded metric \(d_{\rm v}\) inducing
+vague convergence, our results for exact minimizers leave open whether
+\begin{equation}\label{eq:single}
+       \inf_{R\in\SO}\frac1N\sum_{y\in Y_N}d_{\rm v}(\nu_{Y_N,y}^{a_*},\nu_R)
+       \ \longrightarrow\ 0 .
+\end{equation}
+\mainref{} puts the infimum \emph{inside} the sum, in the sense that the resulting
+average tends to zero. Moving it outside would impose a common orientation up to the symmetries of
+the lattice. The natural question is whether \eqref{eq:single} holds for every sequence of exact free minimizers.
+The two-grain example shows why a surface-order bound on the energy excess alone cannot answer it.
+
+\subsection{The free surface-energy limit}
+The surface-order bounds and the strict relaxation theorem give
+\[
+ 0<\liminf_{N\to\infty}\frac{E_N+KN}{\sqrt N}
+ \le\limsup_{N\to\infty}\frac{E_N+KN}{\sqrt N}
+ <2\sqrt{A_*|\mathcal W|}.
+\]
+Does the limit exist? Equivalently, is there a constant \(\sigma_*>0\) for which
+\[
+ E_N=-KN+\sigma_*\sqrt N+o(\sqrt N)?
+\]
+Theorem~\ref{th:relax} shows that the fixed-lattice bond-counting coefficient cannot be the answer.
+The appropriate surface tension must account for the energetic benefit of microscopic relaxation.
+
+\subsection{The macroscopic minimizing shape}
+Theorem~\ref{th:macro} gives subsequential compactness and the natural density but does not select a
+shape. It is natural to ask whether a relaxed, possibly orientation-dependent, surface tension can be
+defined, and whether the macroscopic limits of free minimizers are Wulff bodies for that tension.
+In the presence of several crystal orientations, grain-boundary energies may also have to enter the
+limiting variational problem. A strict improvement in surface energy does not itself exclude the
+unrelaxed Wulff body as a shape. These questions require a surface-order limit theory beyond the
+results established here.
+
+
+% ----------------------------------------------------------------------
+\appendix
+\section{Verification of the finite conditions}\label{s:computer}
+\subsection{Arithmetic and lattice sums}
+\label{s:arithmetic}
+The accompanying program \texttt{certificate.py} verifies \allct\ using real and complex balls in
+Arb~\cite{Arb} through \texttt{python-flint}. Appendix~\ref{s:reproduce} gives the reproduction
+commands and the results of the repeat runs. A real ball is a midpoint with a nonnegative error
+radius. A complex ball is a pair of real balls. We use enclosing operations throughout the proof of
+the inequalities, including the evaluations of elementary functions and generalized exponential
+integrals. All indices and binomial coefficients are integers. Rational constants are formed by ball
+division or decimal-string conversion. Every strict comparison must separate the corresponding
+enclosures.
+
+The maximum of the upper endpoints is an upper bound for the maximum of a finite list. The minimum
+of the lower endpoints gives the corresponding lower bound for a minimum. These one-sided reductions
+are used in the column and Bernstein tests. All comparisons use the computed enclosures before
+display rounding. The numbers reported below have been rounded outwards.
+
+For integer \(m\) and real \(x>0\) write
+\[
+             E_m(x)=\int_1^\infty u^{-m}e^{-xu}\dd u .
+\]
+The call \texttt{x.expint(m)} encloses this integral, including for nonpositive \(m\). For an
+independent implementation one may alternatively use
+\(E_0(x)=e^{-x}/x\), \(E_1(x)=\int_x^\infty e^{-u}\dd u/u\), and
+\(mE_{m+1}(x)=e^{-x}-xE_m(x)\), by integration by parts.
+
+Let \(\Theta(t)=\sum_{v\in\La}e^{-kt|v|^2}\). Poisson summation on \(A\) gives
+\(\Theta(t)=t^{-1}\Theta(1/t)\). For \(j=3,6\), integrate the nonnegative terms and split the
+integral at \(1\). On the lower part use \(\Theta(t)-1=(t^{-1}-1)+t^{-1}(\Theta(1/t)-1)\). The first
+term contributes \(1/(j-1)-1/j\), and substituting \(u=1/t\) in the second yields
+\begin{equation}\label{eq:theta}
+ \begin{aligned}
+ \frac{(j-1)!}{k^j}S_{2j}
+ &=\int_0^\infty(\Theta(t)-1)t^{j-1}\dd t\\
+ &=\frac{1}{j(j-1)}+\sum_{m\ge1} r(m)\big(E_{1-j}(km)+E_j(km)\big),
+ \end{aligned}
+\end{equation}
+where \(r(m)=\#\{(i,l)\in\ZZ^2:i^2+il+l^2=m\}\). For \(1\le m\le40\), \(i^2+l^2\le2m\), so the
+square \([-12,12]^2\) suffices for enumeration. For \(m\ge41\), \(r(m)\le(2\sqrt{2m}+1)^2\le16m\).
+Since \(u^5\le e^{5(u-1)}\), the two integrals together are at most \(2e^{-km}/(km-5)\). Using
+\(km-5>m\) bounds the omitted sum between \(0\) and \(32e^{-41k}/(1-e^{-k})\). We obtain
+\[
+\begin{aligned}
+ 6.37588155282984690&<S_6<6.37588155282984691,\\
+ 6.00981392796610815&<S_{12}<6.00981392796610816,\\
+ 1.06091164040208919&<q<1.06091164040208920 .
+\end{aligned}
+\]
+The left side of the final inequality in \eqref{eq:C1} exceeds \(0.08927\).
+As a consistency check only, the program compares the resulting balls with the Eisenstein lattice
+formula \(6\zeta(j)3^{-j}(\zeta(j,1/3)-\zeta(j,2/3))\), where the two-argument function is the
+Hurwitz zeta function. All subsequent estimates use the enclosures from \eqref{eq:theta} alone.
+
+To compute \(B_i^{(j)}\), multiply \(p_i\) in \eqref{eq:density} by \((h-ku)^j\). Each Laurent
+monomial \(u^v\) integrates to \(e^{hs} E_{-v}(ks)\). For \(\mathscr B_{i,j}\) use \((ku)^j\bar
+p_i\) instead. Derivatives through order ten suffice.
+
+\subsection{Spectral coefficients and node data}
+The implementation uses Laurent polynomials in \(z=e^{\ii ds}\). For \(a\in I\) the factor of \(P\)
+indexed by \(a\) is
+\[
+                  2-e^{-\ii da}z-e^{\ii da}z^{-1}.
+\]
+Denote the product with this factor omitted by \(L^{[a]}(s)\). Then \(A_a=d^2L^{[a]}\) and
+\(C_a=d\sin(d(s-a))L^{[a]}\). Convolution gives all coefficients at the signed frequencies, with
+degree at most \(15\). The coefficients \(b_{aj}\) of \eqref{eq:La} are obtained from those of
+\(L^{[a]}\) by multiplication by \(e^{\ii jda}\). This change of origin matters for the differences
+in \eqref{eq:mass}. Expanding the omitted factor at \(a\) gives
+\[
+ Q_a=d^2\prod_{r\in I\setminus\{a\}}4\sin^2\frac{d(a-r)}2,\qquad
+ \eta_a=d\sum_{r\in I\setminus\{a\}}\cot\frac{d(a-r)}2 .
+\]
+Enumeration of the \(36^2\) residue pairs reproduces \eqref{eq:nodes}. We obtain \(Q_a>0.15746\) and
+\(|\eta_a|<2.822\), completing \ct{1}.
+
+\subsection{The finite system and residuals}
+Each wave \(ce^{\lambda s}\) contributes \(ce^{\lambda n}\) and \(\lambda ce^{\lambda n}\) before
+applying \eqref{eq:jet}. The direct block is exactly the identity by the expansions in
+Section~\ref{s:split}. The program also evaluates that block by means of the waves and checks that
+the resulting interval matrix contains the identity. With \(M_f\) denoting the transformed block,
+\[
+                   M=\begin{pmatrix}I_{28}&M_f\\M_f&I_{28}\end{pmatrix}.
+\]
+In the right-hand side of \eqref{eq:M}, both fixed \(10A_0\) terms must be subtracted with their
+respective direct and transformed waves. We also subtract the direct waves of \((-1)^i\alpha P\) and
+the transformed waves of \((-1)^{3-i}\alpha P\).
+
+Let \(Y\) be the dyadic midpoint of a numerically computed inverse of the ball matrix. The only
+property of this candidate used in the proof is the verified residual bound
+\begin{equation}\label{eq:inverse}
+ \epsilon=\norm{\mathrm{Id}-YM}<10^{-75},\qquad
+ m_*=\frac{\norm Y}{1-\epsilon}<17.093 .
+\end{equation}
+Indeed, \(YM\) is invertible and \(M^{-1}=(YM)^{-1}Y\). For each target take
+\(\widetilde u=\operatorname{mid}(Yf)\). A second residual estimate gives
+\[
+        \norm{u^0-\widetilde u}\le m_*\norm{M\widetilde u-f}<10^{-30}.
+\]
+The program adds the computed common error radius to each coordinate of \(\widetilde u\). These
+balls enclose \(u^0\) throughout the sign tests. They give \(20+\norm{u^0}<221.711\) for \(\LL\) and
+\(<675.866\) for \(\PP\), as needed in \ct{2}. Direct substitution in the reconstructed functions
+also gives \(56\) value and derivative residuals containing zero with absolute values below
+\(10^{-23}\) for each target.
+
+\subsection{Spectral sums and derivative bounds}
+For \(\mathcal A\) and \(\mathcal P\), sum moduli at opposite frequencies, counting zero only once.
+The two vectors per residue in \(\mathcal S\) follow from the centered coefficients above. The code
+applies \eqref{eq:env} and \eqref{eq:sums} to each band and checks \(\sigma_h>0\) for the tail sums.
+Each inner product is formed before taking the maximum over columns. The resulting estimates are in
+Table~\ref{tab:sums}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{The four finite sums controlling the infinite system.}\label{tab:sums}
+\begin{tabular}{lrr}
+\toprule
+Quantity & Verified upper bound & Required in \ct{3}\\
+\midrule
+\([\mathcal S,T_h^F]\) & \(422.527\)& \(430\)\\
+\([\mathcal S,T_h^T]\) & \(1.878\cdot10^{-10}\)& \(2\cdot10^{-10}\)\\
+\(R_*+[\mathcal A,T_H^T]\) & \(2.857\cdot10^{-12}\)& \(3\cdot10^{-12}\)\\
+\([\mathcal P,T_h^T]\) & \(9.778\cdot10^{-10}\)& \(10^{-9}\)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Use \eqref{eq:deriv} with the same mass vectors, taking the larger of the direct and transformed
+bounds. Table~\ref{tab:derivs} follows the row order of Table~\ref{tab:response}. Each estimate on a
+continuous band uses the whole band and the analytic envelope in \eqref{eq:env}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Verified bounds for \(\mathscr R\) on fast and tail columns.}\label{tab:derivs}
+\begin{tabular}{ccrr}
+\toprule
+Order \(j\)& Endpoint \(x_0\)& Fast columns \(\mathcal A\)& Tail columns \(\mathcal S\)\\
+\midrule
+0 & 0 & \(100.714\) & \(156.267\)\\
+1 & 0 & \(554.830\) & \(1453.600\)\\
+2 & 0 & \(3091.061\)& \(13996.988\)\\
+0 & 2 & \(12.738\)& \(58.341\)\\
+2 & 21 & \(1.350\cdot10^{-5}\)& \(79.166\)\\
+\bottomrule
+\end{tabular}
+\end{table}
+These comparisons verify \ct{3} for both targets. As an example of the analytic error budget, at
+\(j=2,\ x_0=0\) the two coarser bounds in Table~\ref{tab:response} give
+\[
+ 3500(2\cdot10^{-5})+16000(2.4\cdot10^{-9})=0.0700384<0.071.
+\]
+Thus the correction is small enough to preserve positivity of the second derivative under the finite
+threshold \(0.14\).
+
+\subsection{The sign tests}\label{s:sign}
+Use the enclosure of \(u^0\) throughout. At \(x=m/16\) evaluate the complex exponential
+\(\exp(\lambda x)\) directly. The sum of the real parts of \(c_\nu\lambda_\nu^j e^{\lambda_\nu x}\)
+gives the derivative of \(J_i^0\), while the sum of the moduli gives \(\mathscr A_j\). The integral
+representation \eqref{eq:density} and the exponential integrals of Section~\ref{s:arithmetic} supply
+the remaining terms. In \eqref{eq:bern} select the smallest lower endpoint among the eight Bernstein
+coefficients before subtracting the interval remainder.
+
+\lead{Origin and far range}On the four initial physical intervals the smallest lower bounds for
+\(-J_1^0\) exceed \(-20.084\) and \(-26.885\) for \(\LL\) and \(\PP\). We obtain
+\(W_{\LL}(1/4)>4474\) and \(W_{\PP}(1/4)=4096\). For \((J_2^0)'\) on \([0,1/16]\) the two lower
+bounds exceed \(-39.749\) and \(-73.869\). For \(\LL\) we also get \(B_2'(1/16)<-75.43\). Only
+\(J_2^0\) is expanded at the origin.
+
+After deleting the direct slow waves, the expression in \ct{4}(iii) at \(x=21\) is bounded above as
+follows.
+\[
+ \begin{array}{c|cc}
+ &\text{Physical side}&\text{Fourier side}\\ \hline
+ \LL& 0.000354&0.000189\\
+ \PP& 0.001113&0.000648
+ \end{array}
+\]
+The minimum midpoint ratio in \ct{4}(iv), evaluated from \eqref{eq:P} for all \(15\) gaps, exceeds
+\(0.05478\).
+
+\lead{Coverage}For the grid in \ct{4}(ii) use the second derivative when there exists \(n\in F\)
+with \(16n-2\le m<m+1\le16n+2\). Otherwise require for every \(n\in F\) that \(m+1\le16n-2\) or
+\(m\ge16n+2\). The code checks that exactly one classification holds. The neighborhood of \(21\)
+contributes only its left half. The far estimate covers its right half.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Minimum certified lower bounds for \eqref{eq:bern}, rounded down.}\label{tab:signs}
+\begin{tabular}{llrrrrr}
+\toprule
+Side & Test & Cells & \(\LL\) & \(\PP\) & \(x_{\LL}\) & \(x_{\PP}\)\\
+\midrule
+Physical & Near node, order \(2\)&38& \(0.144226\)& \(0.144615\)& \(103/8\) & \(103/8\)\\
+Physical & Outside, \(x<2\)&24& \(0.230072\)& \(0.321536\)& \(9/8\) & \(9/8\)\\
+Physical & Outside, \(x\ge2\)&270& \(0.002105\)& \(0.002113\)& \(97/8\) & \(97/8\)\\
+\midrule
+Fourier & Near node, order \(2\)&38& \(0.144056\)& \(0.144033\)& \(103/8\) & \(103/8\)\\
+Fourier & Outside, \(x<2\)&27& \(0.067396\)& \(0.135490\)& \(9/8\) & \(9/8\)\\
+Fourier & Outside, \(x\ge2\)&270& \(0.002003\)& \(0.002101\)& \(61/16\) & \(97/8\)\\
+\bottomrule
+\end{tabular}
+\end{table}
+The last two columns of Table~\ref{tab:signs} give the left endpoints of the cells with the smallest
+certified lower bounds for each target. These cells differ in the last row. The endpoints do not
+locate the minima of the functions themselves. There are \(332+335=667\) cells per target in this
+table, plus five origin tests on intervals.
+
+\begin{prop}[Finite verification]\label{pr:verified}
+The ball calculations establish \allct\ for both targets.
+\end{prop}
+\begin{proof}
+The lattice and node bounds give \ct{1}, and the two residual estimates give \ct{2}.
+Tables~\ref{tab:sums} and~\ref{tab:derivs} imply \ct{3}. The origin, midpoint and far-range
+comparisons together with Table~\ref{tab:signs} give \ct{4}.
+\end{proof}
+Combining Propositions~\ref{pr:analytic} and~\ref{pr:verified} establishes Theorem~\ref{th:kernels},
+which is the analytic input to Sections~\ref{s:reduce}--\ref{s:surface}.
+
+% ----------------------------------------------------------------------
+\section{Computational reproduction}\label{s:reproduce}
+The script \texttt{certificate.py} reconstructs all coefficients from the stated constants
+and requires no input tables. The supplement includes two reference logs named
+\texttt{certificate-320.txt} and \texttt{certificate-512.txt}.
+Run the following commands in a Python environment to repeat both tests.
+\begin{verbatim}
+python -m pip install python-flint==0.9.0
+python certificate.py 320
+python certificate.py 512
+\end{verbatim}
+On 13 December 2026 the script was rerun with CPython 3.12.14, \texttt{python-flint} 0.9.0
+and FLINT 3.6.0. At each precision all 156 lines of output matched the corresponding reference
+log after normalization of line endings.
+The argument specifies the working precision in bits. Each run checks both targets, prints enclosures of their finite
+coefficients in the ordering of \eqref{eq:M}, and ends with \texttt{PASS C1-C4 for LJ and R12}. The
+script has SHA-256 digest
+\begin{center}
+{\footnotesize\ttfamily 6b033e98a55650ec1a10ef1160a00d0b5fc7260b14c5563773a2ff643529b297}
+\end{center}
+\noindent
+The residue, lattice and spectral coefficient calculations are on lines 60--176, the spectral
+estimates on lines 177--245, the common matrix and two solutions on lines 246--378, and the
+Bernstein and endpoint tests on lines 379--443. The midpoint ratios are evaluated with the node
+data.
+
+The verification relies on the stated inclusion properties of the arithmetic library and on the
+correspondence of the program with Subsection~\ref{s:finite} and Section~\ref{s:positivity}.
+The second precision is a consistency check. The analytic passage to infinitely many nodes, the geometric implications and the code have
+not been formally verified.
+
+\medskip
+\noindent\textbf{Origin of the questions and correspondence.}
+My motivation was to understand spontaneous symmetry breaking in crystallization.
+How can a rotation-invariant interaction give rise to a crystal with preferred directions?
+After reading the work of OpenAI~\cite{Atomic} and Matthew J.~Colbrook~\cite{Colbrook},
+I posed specific questions to OpenAI's GPT, which generated the proposed arguments and text.
+I used OpenAI Codex to rerun the script and compare its output with the reference logs.
+I welcome corrections, independent checks and discussion of the question of a common
+orientation in Subsection~\ref{s:orientation}.
+Please write to \href{mailto:aystl271828@163.com}{\texttt{aystl271828@163.com}}.
+
+\clearpage
+% Bibliography. The cited versions of the preprints are linked where relevant.
+\begin{thebibliography}{99}
+\small
+\setlength{\itemsep}{4pt plus 1pt}
+\raggedright
+
+\bibitem{AFS}
+Y.~Au Yeung, G.~Friesecke and B.~Schmidt,
+\emph{Minimizing atomic configurations of short range pair potentials in two dimensions: crystallization in the Wulff shape},
+\doi{10.1007/s00526-011-0427-6}{Calc. Var. Partial Differential Equations \textbf{44} (2012), 81--100}.
+\arx{0909.0927}.
+
+\bibitem{Betermin}
+L.~B\'etermin, \emph{Optimality of the triangular lattice for Lennard--Jones type lattice energies:
+a computer-assisted method},
+\doi{10.1088/1751-8121/acc21d}{J. Phys. A \textbf{56} (2023), 145204}.
+\arx{2104.09795v3}.
+
+\bibitem{BP}
+L.~B\'etermin and M.~Petrache,
+\emph{Optimal and non-optimal lattices for non-completely monotone interaction potentials},
+Anal. Math. Phys. \textbf{9} (2019), 2033--2073.
+\arx{1806.02233}.
+
+\bibitem{BZ}
+L.~B\'etermin and P.~Zhang,
+\emph{Minimization of energy per particle among Bravais lattices in \(\RR^2\): Lennard--Jones and Thomas--Fermi cases},
+\doi{10.1142/S0219199714500497}{Commun. Contemp. Math. \textbf{17} (2015), 1450049}.
+\arx{1402.2751}.
+
+\bibitem{BL}
+X.~Blanc and M.~Lewin, \emph{The crystallization conjecture: a review},
+\doi{10.4171/EMSS/13}{EMS Surv. Math. Sci. \textbf{2} (2015), 255--306}.
+\arx{1504.01153}.
+
+\bibitem{CK}
+H.~Cohn and A.~Kumar, \emph{Universally optimal distribution of points on spheres},
+\doi{10.1090/S0894-0347-06-00546-7}{J. Amer. Math. Soc. \textbf{20} (2007), 99--148}.
+\arx{math/0607446}.
+
+\bibitem{CKMRV}
+H.~Cohn, A.~Kumar, S.~D. Miller, D.~Radchenko and M.~Viazovska,
+\emph{Universal optimality of the \(E_8\) and Leech lattices and interpolation formulas},
+\doi{10.4007/annals.2022.196.3.3}{Ann. of Math. (2) \textbf{196} (2022), 983--1082}.
+\arx{1902.05438}.
+
+\bibitem{Colbrook}
+M.~Colbrook, \emph{The bulk energy of the planar Lennard--Jones potential},
+preprint, 31 October 2026, \doi{10.5281/zenodo.23835694}{Zenodo, version 1}.
+
+\bibitem{DF}
+L.~De Luca and G.~Friesecke, \emph{Crystallization in two dimensions and a discrete Gauss--Bonnet
+theorem},
+\doi{10.1007/s00332-017-9401-6}{J. Nonlinear Sci. \textbf{28} (2018), 69--90}.
+\arx{1605.00034}.
+
+\bibitem{DNP}
+L.~De Luca, M.~Novaga and M.~Ponsiglione,
+\emph{\(\Gamma\)-convergence of the Heitmann--Radin sticky disc energy to the crystalline perimeter},
+\doi{10.1007/s00332-018-9517-3}{J. Nonlinear Sci. \textbf{29} (2019), 1273--1299}.
+\arx{1805.08472}.
+
+\bibitem{DD}
+G.~Del Nin and L.~De Luca, \emph{A crystallization result in two dimensions for a soft disc affine
+potential},
+\arx{2305.06449} (2023).
+
+\bibitem{DP}
+G.~Del Nin and M.~Petrache, \emph{Continuum limits of discrete isoperimetric problems and Wulff
+shapes in lattices and quasicrystal tilings},
+\doi{10.1007/s00526-022-02318-0}{Calc. Var. Partial Differential Equations \textbf{61} (2022), Paper No.~226}.
+\arx{2101.11977v2}.
+
+\bibitem{Farmer}
+B.~Farmer, S.~Esedo\u{g}lu and P.~Smereka, \emph{Crystallization for a Brenner-like potential},
+\doi{10.1007/s00220-016-2732-6}{Comm. Math. Phys. \textbf{349} (2017), 1029--1061}.
+\arx{1512.04489v2}.
+
+\bibitem{FP}
+M.~Faulhuber and P.~Petersen,
+\emph{Uniqueness of the hexagonal lattice's universal optimality},
+\arx{2611.06278v1} (2026).
+
+\bibitem{FKS}
+M.~Friedrich, L.~Kreutz and B.~Schmidt,
+\emph{Emergence of rigid polycrystals from atomistic systems with Heitmann--Radin sticky disk energy},
+\doi{10.1007/s00205-021-01615-w}{Arch. Ration. Mech. Anal. \textbf{240} (2021), 627--698}.
+\arx{2006.01558}.
+
+\bibitem{HT}
+D.~P. Hardin and N.~J. Tenpas, \emph{Universally optimal periodic configurations in the plane},
+\doi{10.19086/da.144978}{Discrete Anal. (2025), Paper No.~26, 63 pp.}
+\arx{2307.15822}.
+
+\bibitem{HR}
+R.~C. Heitmann and C.~Radin, \emph{The ground state for sticky disks},
+\doi{10.1007/BF01014644}{J. Statist. Phys. \textbf{22} (1980), 281--287}.
+
+\bibitem{JKST}
+S.~Jansen, W.~K\"onig, B.~Schmidt and F.~Theil,
+\emph{Surface energy and boundary layers for a chain of atoms at low temperature},
+\doi{10.1007/s00205-020-01587-3}{Arch. Ration. Mech. Anal. \textbf{239} (2021), 915--980}.
+\arx{1904.06169v1}.
+
+\bibitem{Arb}
+F.~Johansson, \emph{Arb: efficient arbitrary-precision midpoint-radius interval arithmetic},
+\doi{10.1109/TC.2017.2690633}{IEEE Trans. Comput. \textbf{66} (2017), 1281--1292}.
+\arx{1611.02831}.
+
+\bibitem{KS}
+A.~Kuznetsov and N.~V. Sahinidis, \emph{New bounds and formulations for the deterministic global
+optimization of Lennard--Jones clusters},
+\doi{10.1007/s10898-025-01476-7}{J. Global Optim., published online 11 March 2025}.
+
+\bibitem{Leble}
+T.~Lebl\'e, \emph{The hexagonal lattice is universally locally optimal},
+\arx{2511.03353v1} (2025).
+
+\bibitem{Lecomte}
+G.~Lecomte, \emph{A certified refinement and asymptotic analysis of the Kuznetsov--Sahinidis
+diameter bound for Lennard--Jones clusters},
+\arx{2607.09555v1} (2026).
+
+\bibitem{LW}
+S.~Luo and J.~Wei, \emph{On minima of differences of Epstein zeta functions and exact solutions to
+Lennard--Jones lattice energy},
+\doi{10.4171/JEMS/1682}{J. Eur. Math. Soc., published online 29 July 2025}.
+See also \arx{2212.10727}, Theorem~1.1.
+
+\bibitem{Maggi}
+F.~Maggi, \emph{Sets of Finite Perimeter and Geometric Variational Problems: An Introduction to
+Geometric Measure Theory},
+Cambridge Studies in Advanced Mathematics, vol.~135, \doi{10.1017/CBO9781139108133}{Cambridge
+University Press, Cambridge, 2012}.
+
+\bibitem{Mont}
+H.~L. Montgomery, \emph{Minimal theta functions},
+\doi{10.1017/S0017089500007047}{Glasgow Math. J. \textbf{30} (1988), 75--85}.
+
+\bibitem{MS}
+C.~B. Muratov and T.~M. Simon, \emph{Wigner crystallization in the plane},
+\arx{2612.00414v1} (2026).
+
+\bibitem{Neu}
+R.~Neumayer, \emph{A strong form of the quantitative Wulff inequality},
+\doi{10.1137/15M1013675}{SIAM J. Math. Anal. \textbf{48} (2016), 1727--1772}.
+\arx{1503.06705v2}.
+
+\bibitem{Atomic}
+OpenAI, \emph{An atomic certificate for triangular-lattice universal optimality},
+\href{https://github.com/openai/math/blob/main/preprints/An-atomic-certificate-for-triangular-lattice-universal-optimality-September-26-2026/paper.pdf}{OpenAI Math Release, preprint dated 26 September 2026}.
+
+\bibitem{Radin}
+C.~Radin, \emph{The ground state for soft disks},
+\doi{10.1007/BF01013177}{J. Statist. Phys. \textbf{26} (1981), 365--373}.
+
+\bibitem{Ros}
+P.~Rosakis, \emph{Continuum surface energy from a lattice model},
+\doi{10.3934/nhm.2014.9.453}{Netw. Heterog. Media \textbf{9} (2014), 453--476}.
+\arx{1201.0712v6}.
+
+\bibitem{Sardari}
+N.~Talebizadeh Sardari, \emph{Higher Fourier interpolation on the plane},
+\arx{2102.08753v2} (2021).
+
+\bibitem{Theil}
+F.~Theil, \emph{A proof of crystallization in two dimensions},
+\doi{10.1007/s00220-005-1458-7}{Comm. Math. Phys. \textbf{262} (2006), 209--236}.
+
+\bibitem{Tsurf}
+F.~Theil, \emph{Surface energies in a two-dimensional mass--spring model for crystals},
+\doi{10.1051/m2an/2010106}{ESAIM Math. Model. Numer. Anal. \textbf{45} (2011), 873--899}.
+
+\end{thebibliography}
+\end{document}
